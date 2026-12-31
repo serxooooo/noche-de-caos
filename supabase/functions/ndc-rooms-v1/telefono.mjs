@@ -23,25 +23,48 @@ function cleanDrawing(input,h){
  return out;
 }
 
-export function startTel(r,h){
+export const DRAW_SECONDS = [0,30,45,60];
+const GRACE = 5000; // the phone sends its drawing when the clock hits zero
+
+export function startTel(r,h,seconds){
  const n=r.players.length;
  if(n<TEL_MIN)h.fail('El teléfono dibujado necesita al menos tres jugadores.');
  if(n>TEL_MAX)h.fail('El teléfono dibujado admite hasta '+TEL_MAX+' jugadores.');
  const order=h.shuffle(r.players.map(p=>p.id));
- r.tel={id:(r.rev||0)+1,step:0,steps:Math.min(n,MAX_STEPS),order,chains:order.map(()=>[]),done:[],album:0,shown:1};
+ r.tel={seconds:DRAW_SECONDS.includes(seconds)?seconds:45,id:(r.rev||0)+1,step:0,steps:Math.min(n,MAX_STEPS),order,chains:order.map(()=>[]),done:[],album:0,shown:1};
  r.phase='tel_write';r.deadline=null;
 }
 
 // Player i works on chain (i - step) so nobody sees the same chain twice.
 const chainFor=(t,i)=>((i-t.step)%t.order.length+t.order.length)%t.order.length;
 
-function advance(r){
+// Whoever has left the room never blocks a turn.
+function skip(r,who){
+ const t=r.tel;
+ t.order.forEach((id,i)=>{if(!t.done.includes(id)&&who(id)){t.chains[chainFor(t,i)].push({by:id,type:typeOf(t.step),skipped:true});t.done.push(id)}});
+}
+const gone=r=>id=>!!r.players.find(x=>x.id===id)?.left;
+
+function advance(r,now){
  const t=r.tel;
  t.step++;t.done=[];
  r.phase=t.step>=t.steps?'tel_show':'tel_'+typeOf(t.step);
+ r.deadline=r.phase==='tel_draw'&&t.seconds?now+t.seconds*1000:null;
+ if(r.phase!=='tel_show'){skip(r,gone(r));if(t.done.length===t.order.length)advance(r,now)}
 }
 
-export function telAction(r,p,action,data,h){
+export function telLeft(r,now){
+ if(!r.tel||!['tel_write','tel_draw','tel_guess'].includes(r.phase))return;
+ skip(r,gone(r));
+ if(r.tel.done.length===r.tel.order.length)advance(r,now);
+}
+
+export function normalizeTel(r,now){
+ if(r.phase!=='tel_draw'||!r.deadline||now<r.deadline+GRACE)return false;
+ skip(r,()=>true);advance(r,now);return true;
+}
+
+export function telAction(r,p,action,data,h,now){
  const t=r.tel;
  if(!t||data.id!==t.id)h.fail('La partida ha cambiado.','STALE',409);
  const host=()=>{if(r.host!==p.id)h.fail('Solo puede hacerlo el anfitrión.','FORBIDDEN',403)};
@@ -54,8 +77,8 @@ export function telAction(r,p,action,data,h){
  if(!['tel_write','tel_draw','tel_guess'].includes(r.phase)||data.step!==t.step)h.fail('Ese turno ya ha terminado.','STALE',409);
  if(action==='tel_skip'){
   host();
-  t.order.forEach((id,i)=>{if(!t.done.includes(id))t.chains[chainFor(t,i)].push({by:id,type:typeOf(t.step),skipped:true})});
-  advance(r);return;
+  skip(r,()=>true);
+  advance(r,now);return;
  }
  const i=t.order.indexOf(p.id);
  if(i<0||t.done.includes(p.id))h.fail('Ya has enviado este turno.','STALE',409);
@@ -63,7 +86,7 @@ export function telAction(r,p,action,data,h){
  if(type==='draw')item.draw=cleanDrawing(data.draw,h);
  else {item.text=h.text(data.text,90);if(!item.text)h.fail('Escribe algo antes de enviar.')}
  t.chains[chainFor(t,i)].push(item);t.done.push(p.id);
- if(t.done.length===t.order.length)advance(r);
+ if(t.done.length===t.order.length)advance(r,now);
 }
 
 export function telSnapshot(r,p){
@@ -71,7 +94,7 @@ export function telSnapshot(r,p){
  if(!t||!r.phase.startsWith('tel_'))return null;
  const name=id=>r.players.find(x=>x.id===id)?.name||'Jugador';
  const view=item=>({by:name(item.by),type:item.type,text:item.text||'',draw:item.draw||null,skipped:!!item.skipped});
- const base={id:t.id,step:t.step,steps:t.steps,done:t.done,order:t.order};
+ const base={seconds:t.seconds,id:t.id,step:t.step,steps:t.steps,done:t.done,order:t.order};
  if(r.phase==='tel_show')return {...base,album:t.album,albums:t.chains.length,shown:t.shown,length:t.chains[t.album].length,owner:name(t.order[t.album]),items:t.chains[t.album].slice(0,t.shown).map(view)};
  const i=t.order.indexOf(p.id),waiting=i<0||t.done.includes(p.id);
  // Only the single item you have to answer ever reaches your phone.

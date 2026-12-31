@@ -52,7 +52,7 @@ export function startBingo(r,members,data,now,h){
 }
 
 function progress(b,id){
- const card=b.cards[id]||[],on=new Set(b.played),cols=SIZES[b.size];
+ const card=b.cards[id]||[],on=new Set([...b.played,...(b.own?.[id]||[])]),cols=SIZES[b.size];
  const songs=card.filter(i=>i>=0),hits=songs.filter(i=>on.has(i)).length;
  let line=false;
  for(let k=0;k<card.length;k+=cols)if(card.slice(k,k+cols).every(i=>i<0||on.has(i)))line=true;
@@ -74,6 +74,15 @@ export function toggleSong(r,i,h){
  if(!Number.isInteger(i)||i<0||i>=b.songs.length)h.fail('Canción desconocida.');
  b.played=b.played.includes(i)?b.played.filter(x=>x!==i):[...b.played,i];
  b.current=b.played.includes(i)?i:b.current===i?null:b.current;
+ updateWins(r);
+}
+
+// Each player can also tick their own card by hand; detection later changes nothing.
+export function toggleOwn(r,id,cell,h){
+ const b=r.bingo,i=b.cards[id]?.[cell];
+ if(!Number.isInteger(i)||i<0)h.fail('Casilla desconocida.');
+ const own=(b.own||(b.own={}))[id]||[];
+ b.own[id]=own.includes(i)?own.filter(x=>x!==i):[...own,i];
  updateWins(r);
 }
 
@@ -102,7 +111,7 @@ export function bingoSnapshot(r,p,members,isHost){
  const song=i=>({t:b.songs[i].t,a:b.songs[i].a});
  return {
   round:b.startedAt,size:b.size,cols:SIZES[b.size],total:b.songs.length,count:b.played.length,
-  card:(b.cards[p.id]||[]).map(i=>i<0?null:{...song(i),hit:on.has(i),now:i===b.current}),
+  card:(b.cards[p.id]||[]).map(i=>i<0?null:{...song(i),hit:on.has(i)||!!b.own?.[p.id]?.includes(i),auto:on.has(i),now:i===b.current}),
   board:members.filter(x=>b.cards[x.id]).map(x=>({id:x.id,name:x.name,number:x.number,...progress(b,x.id)})).sort((x,y)=>y.hits-x.hits||x.number-y.number),
   recent:b.played.slice(-4).reverse().map(song),
   lines:b.lines.map(name).filter(Boolean),fulls:b.fulls.map(name).filter(Boolean),

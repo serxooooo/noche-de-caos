@@ -3,7 +3,7 @@
 'use strict';
 const COLORS=['#16141f','#e5484d','#2f7bf6','#23a55a','#f5a524','#8e4ec6','#8d5a3b','#ffffff'];
 const WIDTHS=[3,8,20],MAX=2600;
-let key='',strokes=[],text='',color=0,width=1,current=null,revealed='';
+let seconds=45,sentFor='',key='',strokes=[],text='',color=0,width=1,current=null,revealed='';
 
 function sync(s){const k=s.code+':'+s.tel.id+':'+s.tel.step;if(k!==key){key=k;strokes=[];text='';current=null;color=0;width=1}}
 const count=s=>s.tel.done.length+'/'+s.tel.order.length+' han enviado';
@@ -20,7 +20,7 @@ function view(c){
  }
  sync(s);
  const titles={tel_write:'Escribe una frase',tel_draw:'Dibuja esto',tel_guess:'¿Qué es esto?'};
- let h=c.top(titles[s.phase])+'<div class="stack" id="tel-turn"><span class="tag">Turno '+(t.step+1)+' de '+t.steps+'</span>';
+ let h=c.top(titles[s.phase])+'<div class="stack" id="tel-turn"><div class="row"><span class="tag">Turno '+(t.step+1)+' de '+t.steps+'</span>'+(s.phase==='tel_draw'&&s.deadline?'<span class="timer" id="online-timer"></span>':'')+'</div>';
  if(t.submitted)h+='<section class="panel stack center"><div class="bigemoji">⏳</div><h2>Enviado</h2><p>Esperando al resto…</p></section>';
  else if(s.phase==='tel_draw'){
   const p=t.prompt;
@@ -76,7 +76,20 @@ function hold(data,old){
  const el=document.getElementById('tel-count');if(el)el.textContent=count(data);
  return true;
 }
+function setup(c){
+ return '<section class="panel stack"><h3>Tiempo para dibujar</h3><div class="options">'+[30,45,60,0].map(v=>c.btn(v?v+' s':'Sin límite','tel-time:'+v,v===seconds?'selected':'')).join('')+'</div></section>';
+}
+// At zero, whatever is on the canvas is sent. An empty one is skipped by the room.
+function tick(s,now,run){
+ const t=s.tel;
+ if(!t||s.phase!=='tel_draw'||!s.deadline||now<s.deadline||t.submitted||!strokes.length)return;
+ const k=s.code+':'+t.id+':'+t.step;
+ if(sentFor===k||key!==k)return;
+ sentFor=k;
+ run('tel_submit',{id:t.id,step:t.step,draw:strokes}).then(ok=>{if(!ok)sentFor=''});
+}
 function action(op,arg,c){
+ if(op==='tel-time'){seconds=+arg;c.render();return}
  const s=c.snapshot,t=s.tel;if(!t)return;
  const mark=(prefix,i)=>document.querySelectorAll('[data-online^="'+prefix+'"]').forEach((b,k)=>b.classList.toggle('selected',k===i));
  if(op==='tel-color'){color=+arg;mark('tel-color:',color)}
@@ -89,5 +102,5 @@ function action(op,arg,c){
 }
 function input(el){if(el.id==='tel-text')text=el.value}
 const rules='<p>1. Cada uno escribe una frase.<br>2. El siguiente la dibuja sin letras.<br>3. El siguiente mira el dibujo y escribe qué cree que es.<br>Y así hasta el final. Luego se ve cómo se ha deformado cada historia.</p><p class="smalltext">De 3 a 12 jugadores. No hay puntos.</p>';
-window.NDCTel={view,mount,hold,action,input,rules};
+window.NDCTel={view,mount,hold,action,input,rules,setup,tick,seconds:()=>seconds};
 })();

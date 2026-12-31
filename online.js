@@ -25,10 +25,10 @@ const isActive=()=>snapshot?.active===snapshot?.me;
 const isReferee=()=>snapshot?.referee===snapshot?.me;
 const canJudge=()=>snapshot?.referee?isReferee():isActive();
 const controller=()=>isHost()||isActive()||isReferee();
-const eligible=()=>snapshot.players.filter(p=>p.id!==snapshot.active&&p.id!==snapshot.referee);
+const eligible=()=>snapshot.players.filter(p=>!p.left&&p.id!==snapshot.active&&p.id!==snapshot.referee);
 const role=()=>isReferee()?'referee':isActive()?'teller':'guesser';
 const av=(p,i)=>'<span class="avatar" style="background:'+color[i%color.length]+'">'+E(p.name[0].toUpperCase())+'</span>';
-const roster=(score=false,modify=false)=>'<div class="online-roster">'+[...snapshot.players].sort((a,b)=>score?b.score-a.score:0).map((p,i)=>'<div class="online-person">'+av(p,i)+'<div class="online-person-name"><strong>'+E(p.name)+(p.id===snapshot.me?' <span class="muted smalltext">(tú)</span>':'')+'</strong><span class="caption">'+(p.id===snapshot.host?'Anfitrión':p.online?'Conectado':'Desconectado')+'</span></div>'+(score?'<b class="online-score">'+p.score+'</b>':'<span class="presence '+(p.online?'up':'')+'" aria-label="'+(p.online?'Conectado':'Desconectado')+'"></span>')+(modify?(score?(p.id!==snapshot.host?btn('📲','reseat:'+p.id,'secondary mini'):'')+btn('−','adjust:'+p.id+':-1','secondary mini')+btn('+','adjust:'+p.id+':1','secondary mini'):(p.id!==snapshot.host?btn('📲','reseat:'+p.id,'secondary mini')+btn('Quitar','kick:'+p.id,'secondary small'):'') ):'')+'</div>').join('')+'</div>';
+const roster=(score=false,modify=false)=>'<div class="online-roster">'+[...snapshot.players].sort((a,b)=>score?b.score-a.score:0).map((p,i)=>'<div class="online-person">'+av(p,i)+'<div class="online-person-name"><strong>'+E(p.name)+(p.id===snapshot.me?' <span class="muted smalltext">(tú)</span>':'')+'</strong><span class="caption">'+(p.id===snapshot.host?'Anfitrión':p.left?'Ha salido':p.online?'Conectado':'Desconectado')+'</span></div>'+(score?'<b class="online-score">'+p.score+'</b>':'<span class="presence '+(p.online?'up':'')+'" aria-label="'+(p.online?'Conectado':'Desconectado')+'"></span>')+(modify?(score?(p.id!==snapshot.host?btn('📲','reseat:'+p.id,'secondary mini'):'')+btn('−','adjust:'+p.id+':-1','secondary mini')+btn('+','adjust:'+p.id+':1','secondary mini'):(p.id!==snapshot.host?btn('📲','reseat:'+p.id,'secondary mini')+btn('Quitar','kick:'+p.id,'secondary small'):'') ):'')+'</div>').join('')+'</div>';
 function status(){return '<span class="status online-status '+(connected?'connected':'')+'">'+(connected?'● En línea':busy?'Conectando…':'● Reconectando…')+'</span>'}
 function top(title='Multijugador'){return '<header class="online-top"><button class="brand secondary small" data-online="home"><span class="logo">!</span> NOCHE DE CAOS</button>'+ (session?status():'')+'</header><div class="row"><div><div class="tag">'+(bingoOpen?'Toda la noche':gameName())+'</div><h2>'+E(title)+'</h2></div>'+(session?'<span class="room-chip">'+E(session.code)+'</span>':'')+'</div>'}
 const isImp=()=>snapshot?.game==='impostor';
@@ -74,12 +74,12 @@ function apply(data){
  if(old&&!bingoOpen&&!data.waiting&&NDCTel.hold(data,old)){lastSig=sig;const el=document.querySelector('.bingo-bar');if(el&&data.bingo)el.outerHTML=NDCBingo.bar(impContext());updateClock();connection(true);return}
  if(sig!==lastSig||!old){
    const focused=document.activeElement;
-   const typing=(data.phase==='lobby'&&data.game===old?.game&&focused?.tagName==='TEXTAREA'&&document.getElementById('online-lobby'))||(bingoOpen&&focused?.closest?.('.bingo-setup'));
+   const typing=(data.phase==='lobby'&&data.game===old?.game&&focused?.tagName==='TEXTAREA'&&document.getElementById('online-lobby'))||(bingoOpen&&/^(TEXTAREA|INPUT)$/.test(focused?.tagName)&&focused.closest('.bingo-setup'));
    if(!typing){lastSig=sig;render()}
  }
  updateClock();connection(true)
 }
-function schedule(){clearTimeout(pollTimer);if(!own()||busy)return;const idle=bingoOpen||snapshot?.waiting;pollTimer=setTimeout(refresh,document.hidden?(idle?30000:4500):snapshot?.phase==='playing'?1000:idle?5000:snapshot?.phase?.startsWith('tel_')?2500:snapshot?.bingo&&snapshot.phase==='lobby'?3000:1400)}
+function schedule(){clearTimeout(pollTimer);if(!own()||busy)return;const idle=bingoOpen||snapshot?.waiting;pollTimer=setTimeout(refresh,document.hidden?(idle?30000:4500):snapshot?.phase==='playing'?1000:snapshot?.bingo&&idle?2500:idle?5000:snapshot?.phase?.startsWith('tel_')?2500:snapshot?.bingo&&snapshot.phase==='lobby'?3000:1400)}
 async function refresh(){
  if(!own()||busy)return;
  const my=++seq;try{const data=await rpc('state');if(my!==seq||!own())return;apply(data);if(error==='Sin conexión. Reconectando automáticamente…')clearError()}
@@ -132,7 +132,7 @@ function gamePicker(){
 }
 function impPanel(){return '<section class="panel stack"><h3>Configurar El Impostor</h3>'+NDCImp.settingsHTML(impDraft,btn)+btn('Guardar ajustes','save-config','secondary wide')+'</section>'}
 function minPlayers(){return isTel()?3:isImp()?(+impDraft?.impostors===2?5:3):draft?.referee?3:2}
-function lobby(){const count=snapshot.players.length;const minimum=isHost()?minPlayers():0;const qr=window.partyQR?.(invite(session.code))||'';return top('Sala de espera')+'<div class="stack" id="online-lobby"><section class="panel stack center"><span class="tag">CÓDIGO DE SALA</span><strong class="room-code">'+E(session.code)+'</strong>'+(isHost()?'<div class="online-qr">'+qr+'</div><p>Que tus amigos escaneen el QR con la cámara o introduzcan el código.</p>'+btn('Copiar enlace de invitación','copy-invite','secondary wide'):'<p>Espera a que '+E(snapshot.players.find(p=>p.id===snapshot.host)?.name||'el anfitrión')+' inicie la partida.</p>')+'</section><section class="panel stack"><div class="row"><h3>Jugadores</h3><span class="status">'+count+'/30</span></div>'+roster(false,isHost())+'</section>'+gamePicker()+btn('Cómo se juega','tutorial','secondary wide')+(isHost()?(snapshot.bingo?'':btn('🎵 Preparar bingo musical','bingo-open','secondary wide'))+(isTel()?'':isImp()?impPanel():settingsPanel())+btn(count<minimum?'Necesitáis '+minimum+' jugadores':'Empezar '+gameName(),'start','primary wide',count<minimum)+btn('Cerrar sala','close-room','secondary wide'):'<div class="notice">Ya estás dentro. No cierres esta pantalla.</div>')+renderError()+'</div>'}
+function lobby(){const count=snapshot.players.length;const minimum=isHost()?minPlayers():0;const qr=window.partyQR?.(invite(session.code))||'';return top('Sala de espera')+'<div class="stack" id="online-lobby"><section class="panel stack center"><span class="tag">CÓDIGO DE SALA</span><strong class="room-code">'+E(session.code)+'</strong>'+(isHost()?'<div class="online-qr">'+qr+'</div><p>Que tus amigos escaneen el QR con la cámara o introduzcan el código.</p>'+btn('Copiar enlace de invitación','copy-invite','secondary wide'):'<p>Espera a que '+E(snapshot.players.find(p=>p.id===snapshot.host)?.name||'el anfitrión')+' inicie la partida.</p>')+'</section><section class="panel stack"><div class="row"><h3>Jugadores</h3><span class="status">'+count+'/30</span></div>'+roster(false,isHost())+'</section>'+gamePicker()+btn('Cómo se juega','tutorial','secondary wide')+(isHost()?(snapshot.bingo?'':btn('🎵 Preparar bingo musical','bingo-open','secondary wide'))+(isTel()?NDCTel.setup(impContext()):isImp()?impPanel():settingsPanel())+btn(count<minimum?'Necesitáis '+minimum+' jugadores':'Empezar '+gameName(),'start','primary wide',count<minimum)+btn('Cerrar sala','close-room','secondary wide'):'<div class="notice">Ya estás dentro. No cierres esta pantalla.</div>')+renderError()+'</div>'}
 const playerName=id=>snapshot.players.find(p=>p.id===id)?.name||'Jugador';
 const roundInfo=()=> 'Ronda '+(Math.floor(snapshot.turn/Math.max(1,snapshot.players.length))+1)+'/'+snapshot.settings.rounds+' · Turno '+(snapshot.turn+1)+'/'+snapshot.maxTurns;
 function liveControls(){return controller()?'<div class="row">'+btn(snapshot.phase==='paused'?'Reanudar':'Pausar',snapshot.phase==='paused'?'resume':'pause','secondary small')+(isHost()?btn('Gestionar','manage','secondary small'):'')+'</div>':isHost()?btn('Gestionar','manage','secondary small'):''}
@@ -171,10 +171,15 @@ function render(){
  if(screen==='connecting'||screen==='retry'||screen==='closed'){shell(top(screen==='closed'?'Sala no disponible':'Conectando')+'<div class="stack"><section class="panel stack center"><div class="bigemoji">'+(screen==='closed'?'👋':'🔄')+'</div><h2>'+ (screen==='closed'?'La sala ha terminado':busy?'Un momento…':'No pudimos conectar')+'</h2>'+renderError()+(screen==='retry'?btn('Reintentar','resume-session','primary wide'):'')+btn('Volver al menú','home','secondary wide')+'</section></div>');return}
  if(!snapshot)return;
  const ph=snapshot.phase;
- if(bingoOpen){shell(NDCBingo.view(impContext()));if(busy)setBusy(true);return}
+ if(bingoOpen){shell(NDCBingo.view(impContext())+leaveButton());if(busy)setBusy(true);return}
  const body=ph==='lobby'?lobby():snapshot.waiting?waitingRoom():ph.startsWith('tel_')?NDCTel.view(impContext()):isImp()&&ph!=='finished'?NDCImpostorRoom.view(impContext()):ph==='ready'?ready():ph==='summary'?summary():ph==='finished'?finished():play();
- shell(NDCBingo.bar(impContext())+body);
+ shell(NDCBingo.bar(impContext())+body+leaveButton());
  if(busy)setBusy(true)
+}
+const leaveButton=()=>isHost()?'':'<div class="stack leave-room">'+btn('Salir de la sala','leave','secondary wide')+'</div>';
+async function leaveRoom(){
+ if(!await run('leave',{},{noSchedule:true})){schedule();return}
+ remove(localStorage,savedKey);returnHome();
 }
 function waitingRoom(){return top('Ya estás dentro')+'<div class="stack"><section class="panel stack center"><div class="bigemoji">🍿</div><p>Hay una partida en marcha. Entrarás en la siguiente.</p>'+(snapshot.bingo?'<p>Tu cartón de bingo ya está listo.</p>':'')+'</section>'+renderError()+'</div>'}
 function impContext(){return {snapshot,E,btn,top,renderError,isHost:isHost(),run,render}}
@@ -182,6 +187,7 @@ function updateClock(){
  if(!snapshot)return;const t=document.getElementById('online-timer');if(!t)return;
  const now=Date.now()+offset;const ms=snapshot.phase==='paused'?snapshot.remaining:Math.max(0,(snapshot.deadline||now)-now);
  t.textContent=Math.ceil(ms/1000)+' s';t.classList.toggle('danger',ms<=10000);
+ NDCTel.tick(snapshot,now,run);
  const bar=document.getElementById('online-progress');if(bar)bar.style.width=Math.max(0,Math.min(100,ms/(snapshot.settings.seconds*1000)*100))+'%';
  const ct=document.getElementById('online-cardtimer');if(ct)ct.textContent='⚡ '+Math.ceil(Math.max(0,(snapshot.cardDeadline||now)-now)/1000)+' s';
 }
@@ -196,12 +202,13 @@ function renderModal(){
  if(modal==='manage'){html='<h2>Gestionar partida</h2><p>Corrige puntos o controla el turno.</p>'+roster(true,true)+ (snapshot.queue?.length?'<p class="smalltext">Esperando para entrar:</p>'+snapshot.queue.map(p=>'<div class="row"><span>'+E(p.name)+'</span>'+btn('📲','reseat:'+p.id,'secondary mini')+'</div>').join(''):'')+'<p class="smalltext">📲 pasa el sitio de alguien a otro móvil.</p>'+ (['playing','paused','ready'].includes(snapshot.phase)?btn('Terminar turno','end','secondary wide'):'')+btn('🎵 Bingo musical','bingo-open','secondary wide')+btn('Volver a la sala de espera','confirm-lobby','secondary wide')+btn('Cerrar sala','close-room','pink wide')+btn('Seguir jugando','close-modal','primary wide')}
  if(modal==='confirm-lobby')html='<h2>¿Volver a sala de espera?</h2><p>La partida actual termina. Podrás configurar otra y conservar los jugadores conectados.</p>'+btn('Volver a la sala','lobby','primary wide')+btn('Cancelar','close-modal','secondary wide');
  if(modal==='close')html='<h2>¿Cerrar la sala?</h2><p>Los demás ya no podrán seguir jugando en esta sala.</p>'+btn('Cerrar definitivamente','close-confirm','pink wide')+btn('Cancelar','close-modal','secondary wide');
+ if(modal==='leave')html='<h2>¿Salir de la sala?</h2><p>Dejas la partida y tu cartón de bingo. Para volver tendrás que unirte otra vez con el código.</p>'+btn('Sí, salir de la sala','leave-confirm','pink wide')+btn('Seguir jugando','close-modal','primary wide');
  if(modal==='exit')html='<h2>¿Salir al menú?</h2><p>La sala no se cerrará. Puedes volver con «Reanudar mi sala».</p>'+btn('Salir al menú','exit-confirm','primary wide')+btn('Seguir jugando','close-modal','secondary wide');
  const el=document.createElement('div');el.className='overlay';el.innerHTML='<section class="modal online-modal" role="dialog" aria-modal="true">'+html+'</section>';app.append(el)
 }
 function customDeck(){return (draft.custom||'').split('\n').map(l=>{const [w,...rest]=l.split('|');return {word:w.trim(),ban:rest.join('|').split(',').map(p=>p.trim()).filter(Boolean),pack:'Personalizado'}}).filter(c=>c.word&&c.ban.length)}
 async function startRoom(){
- if(isTel()){if(snapshot.players.length<3){showError('Necesitáis al menos 3 jugadores.');return}await run('start');return}
+ if(isTel()){if(snapshot.players.length<3){showError('Necesitáis al menos 3 jugadores.');return}await run('start',{seconds:NDCTel.seconds()});return}
  if(isImp()){
   if(snapshot.players.length<minPlayers()){showError('Necesitáis al menos '+minPlayers()+' jugadores.');return}
   if(NDCImp.count(impDraft)<6){modal=null;document.querySelector('.overlay')?.remove();showError('Hacen falta al menos seis palabras distintas.');return}
@@ -229,6 +236,8 @@ function action(a){const [op,arg,v]=a.split(':');if(busy&&op!=='home')return;
  case 'create-submit':connect('create');break;case 'join-submit':connect('join');break;
  case 'home':if(own()){modal='exit';renderModal()}else returnHome();break;
  case 'exit-confirm':returnHome();break;
+ case 'leave':modal='leave';renderModal();break;
+ case 'leave-confirm':leaveRoom();break;
  case 'copy-invite':{const link=invite(session.code);if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>{const b=document.querySelector('[data-online=copy-invite]');if(b)b.textContent='¡Enlace copiado!'}).catch(()=>prompt('Copia la invitación:',link));else prompt('Copia la invitación:',link);break}
  case 'draft':setDraft(arg,v);break;case 'pack':draft.packs=draft.packs.includes(arg)?draft.packs.filter(x=>x!==arg):[...draft.packs,arg];configDirty=true;render();break;
  case 'save-config':run(isImp()?'imp_config':'config',{settings:isImp()?impDraft:draft}).then(ok=>{if(ok){configDirty=false;const b=document.querySelector('[data-online=save-config]');if(b)b.textContent='✓ Ajustes guardados'}});break;

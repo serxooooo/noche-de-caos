@@ -47,11 +47,12 @@ function parse(raw){
 const mine=b=>b.card.filter(s=>s?.hit).length;
 // Every phone reads the host's public ListenBrainz history and tells the room what is new.
 // It is done here because ListenBrainz refuses most requests coming from the server.
-let checked=0,sent='',heardRound=null,problem='',reading=false;
+let checked=0,sent='',heardRound=null,problem='',heardNow='',reading=false;
 async function listen(b,report,get=fetch){
  if(!b?.listener||reading)return;
- if(heardRound!==b.round){heardRound=b.round;sent='';checked=0;problem=''}
- if(Date.now()-checked<10000)return;
+ if(heardRound!==b.round){heardRound=b.round;sent='';checked=0;problem='';heardNow=''}
+ // ListenBrainz allows 30 requests every 10 s per network, shared by phones on the same wifi.
+ if(Date.now()-checked<Math.max(5000,(b.board?.length||0)*900))return;
  reading=true;checked=Date.now();
  try{
   const base='https://api.listenbrainz.org/1/user/'+encodeURIComponent(b.listener)+'/';
@@ -62,6 +63,7 @@ async function listen(b,report,get=fetch){
   const data={round:b.round,tracks:[...past.filter(l=>l.listened_at>=since).reverse(),...now].map(track),playing:now[0]?track(now[0]):null};
   const sig=JSON.stringify(data);
   problem='';
+  heardNow=data.playing?'ListenBrainz oye ahora: '+data.playing.name:'ListenBrainz no ve nada sonando ahora.';
   if(data.tracks.length&&sig!==sent&&await report(data))sent=sig;
  }catch(e){problem=e===404?'Ese usuario de ListenBrainz no existe.':'ListenBrainz no responde.'}
  finally{reading=false}
@@ -73,9 +75,10 @@ function notify(b,open){
  const wins=[...b.lines.map(n=>n+' ha hecho LÍNEA'),...b.fulls.map(n=>n+' ha cantado BINGO')];
  if(round!==b.round){
   // Opening the page must not announce what was already marked.
-  const first=round===null;round=b.round;seen=new Set(first?hits.map(key):[]);said=new Set(first?wins:[]);
+  const first=round===null;round=b.round;seen=new Set(first?hits.filter(s=>s.auto).map(key):[]);said=new Set(first?wins:[]);
  }
- const fresh=hits.filter(s=>!seen.has(key(s)));
+ // Ticking your own square needs no announcement.
+ const fresh=hits.filter(s=>s.auto&&!seen.has(key(s)));
  const news=wins.filter(w=>!said.has(w));
  if(!fresh.length&&!news.length)return;
  fresh.forEach(s=>seen.add(key(s)));news.forEach(w=>said.add(w));
@@ -110,7 +113,7 @@ function view(c){
  let h=c.top('Bingo musical')+'<div class="stack">'+btn(playing?'🎮 Hay una partida en marcha · Volver':'← Volver a la sala','bingo-back',playing?'primary wide':'secondary wide');
  if(!b)return h+(isHost?setup(c):'<section class="panel center"><p>El anfitrión todavía no ha empezado el bingo.</p></section>')+c.renderError()+'</div>';
  const winners=(list,label)=>list.length?'<div class="notice">'+label+': <b>'+list.map(E).join(', ')+'</b></div>':'';
- h+='<section class="panel stack"><div class="row"><span class="tag">Tu cartón nº '+s.number+'</span><strong>'+mine(b)+'/'+b.size+'</strong></div><div class="bingo-card" style="--cols:'+b.cols+'">'+b.card.map(x=>!x?'<div class="bingo-cell free">★</div>':'<div class="bingo-cell '+(x.hit?'hit':'')+(x.now?' now':'')+'"><b>'+E(x.t)+'</b><small>'+E(x.a)+'</small></div>').join('')+'</div></section>'
+ h+='<section class="panel stack"><div class="row"><span class="tag">Tu cartón nº '+s.number+'</span><strong>'+mine(b)+'/'+b.size+'</strong></div><div class="bingo-card" style="--cols:'+b.cols+'">'+b.card.map((x,i)=>!x?'<div class="bingo-cell free">★</div>':'<button class="bingo-cell '+(x.hit?'hit':'')+(x.now?' now':'')+'" data-online="bingo-own:'+i+'" aria-pressed="'+x.hit+'"><b>'+E(x.t)+'</b><small>'+E(x.a)+'</small></button>').join('')+'</div><p class="smalltext">Toca una canción para marcarla tú. Toca otra vez para quitar tu marca.</p>'+(b.auto?'<p class="smalltext" role="status">'+E(problem||heardNow||'Conectando con ListenBrainz…')+'</p>':'')+'</section>'
   +winners(b.fulls,'🏆 Bingo')+winners(b.lines,'📏 Línea')
   +'<section class="panel stack"><h3>Últimas que han sonado</h3>'+(b.recent.length?b.recent.map(x=>'<div class="scoreline"><span>'+E(x.t)+' <span class="muted smalltext">'+E(x.a)+'</span></span></div>').join(''):'<p class="smalltext">Todavía ninguna.</p>')+'<p class="smalltext">'+b.count+' de '+b.total+' canciones</p></section>'
   +'<section class="panel stack"><h3>Cómo va cada uno</h3>'+b.board.map(p=>'<div class="bingo-row"><span>Nº '+p.number+' · '+E(p.name)+(p.full?' 🏆':p.line?' 📏':'')+'</span><i><em style="width:'+Math.round(p.hits/b.size*100)+'%"></em></i><strong>'+p.hits+'/'+b.size+'</strong></div>').join('')+'</section>';
@@ -131,6 +134,7 @@ function action(op,arg,c){
   const b=c.snapshot.bingo;
   if(restarting){restarting=false;c.run('bingo_start',{songs:b.songs.map(({t,a})=>({t,a})),size:b.size,listener:b.listener})}else{restarting=true;c.render()}
  }
+ else if(op==='bingo-own')c.run('bingo_own',{round:c.snapshot.bingo.round,cell:+arg});
  else if(op==='bingo-mark')c.run('bingo_mark',{i:+arg});
  else if(op==='bingo-stop'){if(stopping){stopping=false;c.run('bingo_stop')}else{stopping=true;c.render()}}
 }

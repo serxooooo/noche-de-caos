@@ -26,6 +26,8 @@
 @media (prefers-reduced-motion:reduce){.bingo-pop{animation:none;box-shadow:inset 0 0 40px 10px #a4f078aa}}
 .bingo-card{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px}
 .bingo-cell{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:74px;padding:6px;border-radius:10px;border:1px solid #ffffff24;text-align:center;overflow-wrap:anywhere}
+.leave-room{margin-top:18px}
+button.bingo-cell{font:inherit;color:inherit;background:transparent;width:100%;cursor:pointer}
 .bingo-cell b{font-size:13px;line-height:1.15}.bingo-cell small{font-size:11px;opacity:.7}
 .bingo-cell.hit{background:#a4f078;color:#16141f;border-color:#a4f078}
 .bingo-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 44px;gap:8px;align-items:center;font-size:14px}

@@ -29,15 +29,15 @@ function cleanWords(words,settings,h){
 }
 
 function deal(r,now,h){
- const s=r.impSettings,m=r.imp;
+ const s=r.impSettings,m=r.imp,here=r.players.filter(p=>!p.left);
  let fresh=m.words.filter(w=>!m.used.includes(w.word));
  if(!fresh.length){m.used=[];fresh=m.words}
  const chosen=fresh[h.rand(fresh.length)];
  m.used.push(chosen.word);
  m.word=chosen.word;m.pack=chosen.pack;
- m.spies=h.shuffle(r.players.map(p=>p.id)).slice(0,s.impostors);
- const start=h.rand(r.players.length);
- m.order=r.players.map((_,i)=>r.players[(start+i)%r.players.length].id);
+ m.spies=h.shuffle(here.map(p=>p.id)).slice(0,s.impostors);
+ const start=h.rand(here.length);
+ m.order=here.map((_,i)=>here[(start+i)%here.length].id);
  // Decoys for the impostor's last chance: same pack first.
  const same=h.shuffle(m.words.filter(w=>w.pack===chosen.pack&&w.word!==chosen.word));
  const other=h.shuffle(m.words.filter(w=>w.pack!==chosen.pack&&w.word!==chosen.word));
@@ -98,6 +98,17 @@ export function startImpostor(r,data,now,h){
  deal(r,now,h);
 }
 
+const left=(r,id)=>!!r.players.find(x=>x.id===id)?.left;
+const allReady=r=>r.players.every(x=>x.left||r.imp.ready.includes(x.id));
+const allVoted=r=>r.players.every(x=>x.left||r.imp.votes[x.id]);
+const allGuessed=r=>r.imp.result.caught.every(id=>left(r,id)||r.imp.guesses[id]!==undefined);
+export function impostorLeft(r,now){
+ if(!r.imp)return;
+ if(r.phase==='imp_reveal'&&allReady(r))startClues(r,now);
+ else if(r.phase==='imp_voting'&&allVoted(r))resolveVotes(r);
+ else if(r.phase==='imp_guess'&&allGuessed(r))score(r);
+}
+
 // Every round-specific action carries the round number so a delayed tap cannot affect the next one.
 export function impostorAction(r,p,action,data,now,h){
  const m=r.imp;
@@ -105,7 +116,7 @@ export function impostorAction(r,p,action,data,now,h){
  const hostOnly=()=>{if(r.host!==p.id)h.fail('Solo puede hacerlo el anfitrión.','FORBIDDEN',403)};
  if(!m||data.round!==m.round)h.fail('La ronda ha cambiado.','STALE',409);
  switch(action){
-  case 'imp_ready':phase('imp_reveal');if(!m.ready.includes(p.id))m.ready.push(p.id);if(r.players.every(x=>m.ready.includes(x.id)))startClues(r,now);break;
+  case 'imp_ready':phase('imp_reveal');if(!m.ready.includes(p.id))m.ready.push(p.id);if(allReady(r))startClues(r,now);break;
   case 'imp_skip_ready':hostOnly();phase('imp_reveal');startClues(r,now);break;
   case 'imp_more':hostOnly();phase('imp_clues');m.lap++;startClues(r,now);break;
   case 'imp_unmask':hostOnly();phase('imp_clues');if(r.impSettings.voting)h.fail('Hay que votar primero.');m.result={counts:{},caught:[],gained:{}};r.phase='imp_result';break;
@@ -116,7 +127,7 @@ export function impostorAction(r,p,action,data,now,h){
    const targets=Array.isArray(data.targets)?[...new Set(data.targets)]:[];
    if(targets.length!==m.spies.length||targets.some(id=>id===p.id||!r.players.some(x=>x.id===id)))h.fail(m.spies.length>1?'Elige a dos sospechosos.':'Elige a un sospechoso.');
    m.votes[p.id]=targets;
-   if(r.players.every(x=>m.votes[x.id]))resolveVotes(r);
+   if(allVoted(r))resolveVotes(r);
    break;
   }
   case 'imp_close_vote':hostOnly();phase('imp_voting');resolveVotes(r);break;
@@ -125,7 +136,7 @@ export function impostorAction(r,p,action,data,now,h){
    if(!m.result.caught.includes(p.id)||m.guesses[p.id]!==undefined)h.fail('No puedes adivinar ahora.','FORBIDDEN',403);
    if(!m.options.includes(data.word))h.fail('Elige una de las palabras.');
    m.guesses[p.id]=data.word;
-   if(m.result.caught.every(id=>m.guesses[id]!==undefined))score(r);
+   if(allGuessed(r))score(r);
    break;
   case 'imp_skip_guess':hostOnly();phase('imp_guess');score(r);break;
   case 'imp_next':

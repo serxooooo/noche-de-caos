@@ -99,3 +99,43 @@ test('what a phone heard marks the card, only for the bingo in progress',()=>{
  s=send('bingo_heard',{round:s.bingo.round,tracks:[{name:'Tema 3',artist:'Grupo'}],playing:{name:'Tema 3',artist:'Grupo'}});
  assert.equal(s.bingo.count,1);assert.equal(s.bingo.recent[0].t,'Tema 3');
 });
+
+function party(n,now=1000){
+ const t=Array.from({length:n},()=>crypto.randomUUID()),r=createRoom('ABCDEF','P0',t[0],now);
+ const call=(i,action,payload,at=now)=>processRoom(r,{action,token:t[i],name:'P'+i,requestId:crypto.randomUUID(),payload},at).value;
+ for(let i=1;i<n;i++)call(i,'join');
+ return {r,t,call};
+}
+
+test('each player ticks their own card; detection afterwards changes nothing',()=>{
+ const {call}=party(2);
+ let s=call(0,'bingo_start',{songs:Array.from({length:12},(_,i)=>({t:'Tema '+i,a:'G'})),size:4});
+ const round=s.bingo.round,title=call(1,'state').bingo.card[0].t;
+ s=call(1,'bingo_own',{round,cell:0});
+ assert.equal(s.bingo.card[0].hit,true);assert.equal(s.bingo.card[0].auto,false);assert.equal(s.bingo.count,0);
+ assert.equal(call(0,'state').bingo.board.find(p=>p.name==='P1').hits,1);
+ s=call(1,'bingo_heard',{round,tracks:[{name:title,artist:'G'}]});
+ assert.equal(s.bingo.card[0].auto,true);assert.equal(s.bingo.board.find(p=>p.name==='P1').hits,1);
+});
+
+test('leaving: gone from the lobby; mid-game it never blocks and the seat can be recovered',()=>{
+ const {r,call,t}=party(4);
+ assert.throws(()=>call(0,'leave'),/anfitrión/);
+ call(3,'leave');assert.equal(r.players.length,3);assert.throws(()=>call(3,'state'),/No estás/);
+ call(3,'join');call(0,'game',{game:'telefono'});call(0,'start',{seconds:30});
+ call(1,'leave');
+ let s;for(const i of [0,2,3])s=call(i,'tel_submit',{id:r.tel.id,step:0,text:'x'});
+ assert.equal(s.phase,'tel_draw');assert.equal(s.tel.done.length,1);
+ t[1]=crypto.randomUUID();s=call(1,'join');
+ assert.equal(r.players.length,4);assert.equal(s.waiting,false);
+ call(0,'lobby');call(2,'leave');assert.equal(r.players.length,3);
+});
+
+test('drawing has a clock: late phones are skipped after the grace period',()=>{
+ const {r,call}=party(3);
+ call(0,'game',{game:'telefono'});call(0,'start',{seconds:30});
+ let s;for(let i=0;i<3;i++)s=call(i,'tel_submit',{id:r.tel.id,step:0,text:'x'});
+ assert.equal(s.deadline,31000);
+ assert.equal(call(0,'state',undefined,34000).phase,'tel_draw');
+ s=call(0,'state',undefined,36100);assert.equal(s.phase,'tel_guess');assert.equal(s.deadline,null);
+});
