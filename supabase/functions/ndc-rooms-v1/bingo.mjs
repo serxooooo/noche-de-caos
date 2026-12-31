@@ -77,23 +77,6 @@ export function toggleSong(r,i,h){
  updateWins(r);
 }
 
-// Public ListenBrainz data: free and without any key. Returns what played since the bingo started.
-export async function listened(b,get=fetch){
- const base='https://api.listenbrainz.org/1/user/'+encodeURIComponent(b.listener)+'/';
- const read=async path=>{
-  const r=await get(base+path,{signal:AbortSignal.timeout(4000),headers:{'User-Agent':'noche-de-caos'}});
-  if(r.status===404)throw new Error('missing');
-  if(!r.ok)throw new Error('down');
-  return (await r.json()).payload?.listens||[];
- };
- try{
-  const [past,now]=await Promise.all([read('listens?count=100'),read('playing-now')]);
-  const since=Math.floor(b.startedAt/1000);
-  const track=l=>({name:l.track_metadata?.track_name||'',artist:l.track_metadata?.artist_name||''});
-  return {tracks:[...past.filter(l=>l.listened_at>=since).reverse(),...now].map(track),playing:now[0]?track(now[0]):null,error:''};
- }catch(e){return {tracks:[],playing:null,error:e.message==='missing'?'Ese usuario de ListenBrainz no existe.':'ListenBrainz no responde.'}}
-}
-
 // Applies what has been playing. A song the host unmarks stays unmarked.
 export function syncBingo(r,tracks,now,error='',playing=null){
  const b=r.bingo;
@@ -124,7 +107,7 @@ export function bingoSnapshot(r,p,members,isHost){
   recent:b.played.slice(-4).reverse().map(song),
   lines:b.lines.map(name).filter(Boolean),fulls:b.fulls.map(name).filter(Boolean),
   auto:!!b.listener,
-  listener:isHost?b.listener:'',
+  listener:b.listener,
   autoError:isHost?b.autoError:'',
   songs:isHost?b.songs.map((s,i)=>({...s,on:on.has(i)})):null
  };

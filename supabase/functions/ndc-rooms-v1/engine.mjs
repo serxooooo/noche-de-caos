@@ -1,9 +1,9 @@
 // Noche de Caos, authoritative multiplayer state machine.
 // Never send internal room objects, full decks or member capabilities to browsers.
 import {IMP_DEFAULT,sanitizeImpostor,startImpostor,impostorAction,impostorSnapshot,normalizeImpostor} from './impostor.mjs';
-import {startBingo,dealCard,toggleSong,updateWins,bingoSnapshot} from './bingo.mjs';
+import {startBingo,dealCard,toggleSong,updateWins,bingoSnapshot,syncBingo} from './bingo.mjs';
 import {startTel,telAction,telSnapshot} from './telefono.mjs';
-export {syncBingo} from './bingo.mjs';
+export {syncBingo};
 export const DEFAULT = Object.freeze({seconds:60,rounds:2,mode:'mixed',chaos:65,packs:['Clásico','Vida cotidiana','Fiesta','Absurdo'],answerMode:'free',referee:false,sound:true});
 const choices=['Clásico','Vida cotidiana','Fiesta','Absurdo','Sin filtro'];
 const opts=[
@@ -155,6 +155,7 @@ export function applyAction(r,p,action,data={},now=Date.now()){
   case 'state':return;
   case 'bingo_start':hostOnly(r,p);seat(r);startBingo(r,members(r),data,now,helpers);break;
   case 'bingo_mark':hostOnly(r,p);if(!r.bingo)fail('No hay bingo en marcha.','STALE',409);toggleSong(r,data.i,helpers);break;
+  case 'bingo_heard':{if(!r.bingo||data.round!==r.bingo.startedAt)fail('No hay bingo en marcha.','STALE',409);const track=x=>({name:text(x?.name,200),artist:text(x?.artist,200)});syncBingo(r,Array.isArray(data.tracks)?data.tracks.slice(-101).map(track):[],now,'',data.playing?track(data.playing):null);break}
   case 'bingo_stop':hostOnly(r,p);r.bingo=null;break;
   case 'reseat':{hostOnly(r,p);const target=members(r).find(x=>x.id===data.id&&x.id!==r.host);if(!target)fail('Jugador no encontrado.');r.claim={id:target.id,code:roomCode()+roomCode(),until:now+10*60*1000};break}
   case 'tel_submit':case 'tel_skip':case 'tel_next':telAction(r,p,action,data,helpers);break;

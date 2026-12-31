@@ -45,6 +45,27 @@ function parse(raw){
  return rows.filter(s=>{const k=(s.t+'|'+s.a).toLowerCase();if(!s.t||seen.has(k))return false;seen.add(k);return true});
 }
 const mine=b=>b.card.filter(s=>s?.hit).length;
+// Every phone reads the host's public ListenBrainz history and tells the room what is new.
+// It is done here because ListenBrainz refuses most requests coming from the server.
+let checked=0,sent='',heardRound=null,problem='',reading=false;
+async function listen(b,report,get=fetch){
+ if(!b?.listener||reading)return;
+ if(heardRound!==b.round){heardRound=b.round;sent='';checked=0;problem=''}
+ if(Date.now()-checked<10000)return;
+ reading=true;checked=Date.now();
+ try{
+  const base='https://api.listenbrainz.org/1/user/'+encodeURIComponent(b.listener)+'/';
+  const read=async path=>{const r=await get(base+path,{signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw r.status;return (await r.json()).payload?.listens||[]};
+  const [past,now]=await Promise.all([read('listens?count=100'),read('playing-now')]);
+  const since=Math.floor(b.round/1000);
+  const track=l=>({name:l.track_metadata?.track_name||'',artist:l.track_metadata?.artist_name||''});
+  const data={round:b.round,tracks:[...past.filter(l=>l.listened_at>=since).reverse(),...now].map(track),playing:now[0]?track(now[0]):null};
+  const sig=JSON.stringify(data);
+  problem='';
+  if(data.tracks.length&&sig!==sent&&await report(data))sent=sig;
+ }catch(e){problem=e===404?'Ese usuario de ListenBrainz no existe.':'ListenBrainz no responde.'}
+ finally{reading=false}
+}
 // Pops up when one of the songs on this phone's card starts to count.
 function notify(b,open){
  if(!b){round=null;seen=new Set();said=new Set();close();return}
@@ -94,7 +115,7 @@ function view(c){
   +'<section class="panel stack"><h3>Últimas que han sonado</h3>'+(b.recent.length?b.recent.map(x=>'<div class="scoreline"><span>'+E(x.t)+' <span class="muted smalltext">'+E(x.a)+'</span></span></div>').join(''):'<p class="smalltext">Todavía ninguna.</p>')+'<p class="smalltext">'+b.count+' de '+b.total+' canciones</p></section>'
   +'<section class="panel stack"><h3>Cómo va cada uno</h3>'+b.board.map(p=>'<div class="bingo-row"><span>Nº '+p.number+' · '+E(p.name)+(p.full?' 🏆':p.line?' 📏':'')+'</span><i><em style="width:'+Math.round(p.hits/b.size*100)+'%"></em></i><strong>'+p.hits+'/'+b.size+'</strong></div>').join('')+'</section>';
  if(isHost){
-  h+=(b.auto?'<div class="notice">'+(b.autoError?'⚠️ '+E(b.autoError):'Marcado automático con ListenBrainz: '+E(b.listener)+'. Puede tardar un poco.')+'</div>':'')
+  h+=(b.auto?'<div class="notice">'+(problem?'⚠️ '+E(problem):'Marcado automático con ListenBrainz: '+E(b.listener)+'. Puede tardar un poco.')+'</div>':'')
    +'<details class="panel bingo-songs" '+(open?'open':'')+'><summary>Marcar canciones a mano</summary><div class="stack">'+b.songs.map((x,i)=>btn((x.on?'✓ ':'')+E(x.t)+(x.a?' · '+E(x.a):''),'bingo-mark:'+i,'wide '+(x.on?'selected':'secondary'))).join('')+'</div></details>'
    +btn(restarting?'Toca otra vez para empezar de cero':'🔁 Reiniciar con cartones nuevos','bingo-restart','secondary wide')
    +btn(stopping?'Toca otra vez para borrar el bingo':'Terminar bingo','bingo-stop','pink wide');
@@ -119,5 +140,5 @@ function input(t){
  else return;
  remember();
 }
-window.NDCBingo={bar,view,action,input,mine,notify};
+window.NDCBingo={bar,view,action,input,mine,notify,listen};
 })();

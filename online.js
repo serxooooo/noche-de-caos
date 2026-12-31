@@ -55,6 +55,8 @@ async function rpc(action,extra={},id=token()){
 }
 function persist(){put(sessionStorage,savedKey,session);put(localStorage,savedKey,session);if(me()?.name)put(localStorage,nameKey,me().name)}
 function connection(ok){connected=ok;const el=document.querySelector('.online-status');if(el){el.textContent=ok?'● En línea':'● Reconectando…';el.classList.toggle('connected',ok)}}
+// What this phone heard is sent quietly, without locking the buttons.
+async function heard(payload){if(!own()||busy)return false;const my=seq;try{const data=await rpc('bingo_heard',{payload});if(my===seq&&own()&&!busy)apply(data);return true}catch{return false}}
 function apply(data){
  offset=data.serverNow-Date.now();
  const old=snapshot,changedPhase=old&&old.phase!==data.phase;
@@ -66,6 +68,7 @@ function apply(data){
  if(changedPhase&&data.phase==='playing'&&modal==='tutorial')modal=null;
  if(changedPhase&&data.phase==='summary'&&data.settings.sound)beep('end');
  if(old?.phase==='playing'&&old.cardId!==data.cardId&&data.hits>old.hits&&data.settings.sound)beep('hit');
+ NDCBingo.listen(data.bingo,heard);
  NDCBingo.notify(data.bingo,()=>{bingoOpen=true;modal=null;render();window.scrollTo(0,0);schedule()});
  const sig=JSON.stringify({...data,serverNow:0,players:data.players.map(p=>({...p,online:p.online}))});
  if(old&&!bingoOpen&&!data.waiting&&NDCTel.hold(data,old)){lastSig=sig;const el=document.querySelector('.bingo-bar');if(el&&data.bingo)el.outerHTML=NDCBingo.bar(impContext());updateClock();connection(true);return}

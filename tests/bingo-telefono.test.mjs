@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createRoom,processRoom,syncBingo} from '../supabase/functions/ndc-rooms-v1/engine.mjs';
-import {matches,listened} from '../supabase/functions/ndc-rooms-v1/bingo.mjs';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {matches} from '../supabase/functions/ndc-rooms-v1/bingo.mjs';
 const now=1_000_000;
 function room(n=4){
  const tokens=[crypto.randomUUID()];const r=createRoom('ABCDEF','P0',tokens[0],now);
@@ -79,12 +81,21 @@ test('teléfono dibujado: full chain, privacy, skip and reveal',()=>{
  assert.equal(s.tel.album,3);assert.equal(s.tel.items.length,4);
 });
 
-test('ListenBrainz: only what played since the bingo started, plus the current song',async()=>{
+test('ListenBrainz: the phone reports only what played since the bingo started',async()=>{
+ const window={};vm.runInNewContext(readFileSync(new URL('../bingo-online.js',import.meta.url),'utf8'),{window,localStorage:{getItem:()=>null},AbortSignal,clearTimeout,setTimeout});
  const listen=(name,at)=>({listened_at:at,track_metadata:{track_name:name,artist_name:'A'}});
  const reply=listens=>({ok:true,status:200,json:async()=>({payload:{listens}})});
  const get=async url=>reply(url.includes('playing-now')?[listen('Ahora')]:[listen('Nueva',2000),listen('Vieja',10)]);
- const out=await listened({listener:'x',startedAt:1_000_000},get);
- assert.deepEqual(out.tracks.map(t=>t.name),['Nueva','Ahora']);
- const missing=await listened({listener:'x',startedAt:0},async()=>({ok:false,status:404}));
- assert.match(missing.error,/no existe/);
+ let got;await window.NDCBingo.listen({listener:'x',round:1_000_000},async d=>{got=d;return true},get);
+ assert.equal(got.tracks.map(t=>t.name).join(),'Nueva,Ahora');assert.equal(got.playing.name,'Ahora');
+});
+
+test('what a phone heard marks the card, only for the bingo in progress',()=>{
+ const host=crypto.randomUUID(),room=createRoom('ABCDEF','Ana',host,1000);
+ const send=(action,payload)=>processRoom(room,{action,token:host,requestId:crypto.randomUUID(),payload},5000).value;
+ const songs=Array.from({length:12},(_,i)=>({t:'Tema '+i,a:'Grupo'}));
+ let s=send('bingo_start',{songs,size:6,listener:'x'});
+ assert.throws(()=>send('bingo_heard',{round:1,tracks:[]}),/No hay bingo/);
+ s=send('bingo_heard',{round:s.bingo.round,tracks:[{name:'Tema 3',artist:'Grupo'}],playing:{name:'Tema 3',artist:'Grupo'}});
+ assert.equal(s.bingo.count,1);assert.equal(s.bingo.recent[0].t,'Tema 3');
 });
