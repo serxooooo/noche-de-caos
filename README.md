@@ -1,12 +1,12 @@
 # Noche de caos
-Arcade de fiesta para móviles, sin instalación ni cuentas. El primer juego, **Boca Cerrada**, incluye 300 cartas originales, variaciones absurdas y clasificación individual.
+Arcade de fiesta para móviles, sin instalación ni cuentas. El primer juego, **Boca Cerrada**, incluye 430 cartas originales (tres prohibidas por carta), variaciones absurdas y clasificación individual.
 
-[Jugar](https://serxooooo.github.io/noche-de-caos/)
+[Jugar](https://serxooooo.github.io/noche-de-caos/) · [Contexto completo para asistentes (AGENTS.md)](AGENTS.md)
 
 ## Jugar juntos
 1. El anfitrión abre la web, pulsa **Crear sala** y escribe su nombre.
 2. Los demás escanean el QR de la sala o entran con su código de seis caracteres y su nombre. Admite 2–8 jugadores.
-3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias, vigilante opcional y modo de respuesta. Las salas nuevas sugieren vigilante y Caos. Pulsa **Empezar**, revisa la guía y confirma.
+3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias, vigilante opcional y modo de respuesta. Las salas nuevas sugieren vigilante y Caos. El paquete opcional **Sin filtro 🔞** incluye humor adulto y palabras picantes; permanece desactivado por defecto. Pulsa **Empezar**, revisa la guía y confirma.
 4. Con vigilante (mínimo 3 jugadores), explicador y vigilante ven la palabra y las prohibidas. Los demás ven únicamente el reto público (mímica, tarareo, baile, sonidos, etc.) y adivinan. El vigilante toca directamente el nombre del acertante, pasa la carta o sanciona una falta (−1 al explicador, puede quedar en negativo). Sin vigilante, el explicador conserva sus controles originales. En modo pulsador, el servidor acepta al primero que pulse y el jugador responde en voz alta. Todos rotan por los roles de forma equilibrada. El anfitrión controla pausas, turnos y correcciones.
 5. Al acabar, todos ven el marcador. Se puede recuperar la sesión en el mismo navegador. Las salas caducan a las 12 horas.
 
@@ -22,7 +22,7 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 ## Migrar o desplegar de nuevo
 1. Copia el repositorio en otro alojamiento estático.
 2. En un proyecto Supabase propio, ejecuta `supabase/schema.sql`. Despliega los archivos de `supabase/functions/ndc-rooms-v1/` con `supabase functions deploy ndc-rooms-v1 --no-verify-jwt` (la función autentica por token de sala; no depende de Supabase Auth).
-3. Cambia `allowedOrigin` y la clave publicable en `index.ts`; actualiza `online-config.js`, el enlace de compartir de `game.js` y `qr.png`. El QR de cada sala se genera según la dirección actual.
+3. Cambia `allowedOrigin` y la clave publicable en `index.ts`; actualiza `online-config.js`, el enlace de compartir de `game.js` y `qr.png`. Actualiza también la URL base de invitación en `online.js`; el QR de sala usa esa URL.
 4. Nunca publiques una clave `service_role`; llega al entorno de la función desde Supabase.
 
 ## Pruebas
@@ -31,3 +31,5 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 `NDC_LIVE_TEST=1 node tests/live-room.test.mjs` (backend real: una sala desechable y cinco clientes independientes; la cierra al finalizar). Ejecutar desde la raíz con Node 22+.
 
 `NDC_LIVE_TEST=1 node tests/live-referee.test.mjs` (cinco sesiones reales, rotación, permisos, sanciones, retos públicos, pulsadores y clasificación compartida; cierre automático de la sala).
+
+`node --test tests/cards.test.mjs` (430 cartas únicas, tres prohibidas, compatibilidad del mazo completo con el motor, paquete adulto opcional).

@@ -58,7 +58,37 @@ Cúpula|Redonda, techo, edificio, esfera, cubrir
 Martillo|Clavo, golpear, herramienta, madera, mano
 Mapa|Lugar, camino, carretera, papel, orientación
 Microscopio|Pequeño, lente, laboratorio, mirar, ciencia
-Cronómetro|Tiempo, segundos, medir, reloj, carrera`,
+Cronómetro|Tiempo, segundos, medir, reloj, carrera
+Perro|Ladrar, mascota, animal
+Gato|Maullar, bigotes, mascota
+Mono|Plátano, selva, animal
+Gallina|Huevo, granja, cacarear
+Vaca|Leche, granja, mugir
+Cerdo|Rosa, granja, jamón
+Tortuga|Caparazón, lenta, reptil
+Pato|Pico, agua, cuac
+Conejo|Orejas, zanahoria, saltar
+Serpiente|Reptil, lengua, veneno
+Mosca|Insecto, volar, zumbido
+Araña|Ocho, telaraña, patas
+Payaso|Circo, nariz, risa
+Pirata|Barco, tesoro, parche
+Fantasma|Muerto, sábana, miedo
+Vampiro|Sangre, dientes, noche
+Bruja|Escoba, magia, hechizo
+Sirena de policía|Coche, ruido, emergencia
+Pelota|Redonda, juego, botar
+Raqueta|Tenis, pádel, pelota
+Cepillo de dientes|Pasta, boca, lavar
+Pez payaso|Mar, Nemo, naranja
+Patatas fritas|Aceite, comida, bolsa
+Pizza|Queso, tomate, horno
+Hamburguesa|Carne, pan, queso
+Plátano|Amarillo, fruta, mono
+Melón|Fruta, verano, dulce
+Chocolate|Cacao, dulce, tableta
+Chicle|Masticar, boca, burbuja
+Caramelo|Dulce, azúcar, chupar`,
 "Vida cotidiana": `Suegra|Madre, pareja, familia, yerno, nuera
 Factura|Pagar, dinero, recibo, cuenta, IVA
 Reunión|Trabajo, hablar, oficina, compañeros, agenda
@@ -118,7 +148,37 @@ Descuento|Precio, oferta, pagar, rebaja, porcentaje
 Batería baja|Móvil, cargar, energía, porcentaje, apagarse
 Tiquet de parking|Aparcar, coche, pagar, plaza, barrera
 Botella reutilizable|Agua, beber, plástico, rellenar, tapón
-Cargador|Cable, móvil, corriente, enchufe, batería`,
+Cargador|Cable, móvil, corriente, enchufe, batería
+Váter|Baño, sentarse, cisterna
+Ducha|Agua, jabón, baño
+Jabón|Espuma, limpio, manos
+Calcetín|Pie, zapato, ropa
+Bragas|Ropa interior, mujer, quitar
+Sujetador|Pecho, tirantes, ropa interior
+Pañal|Bebé, cambiar, culo
+Zapatillas|Pies, deporte, cordones
+Chanclas|Playa, pies, verano
+Cepillo de pelo|Peinar, cabello, púas
+Tijeras|Cortar, papel, dos
+Mando de la tele|Canal, sofá, botón
+Nevera|Frío, comida, cocina
+Cerveza|Bebida, espuma, alcohol
+Churros|Chocolate, desayuno, fritos
+Tortilla de patatas|Huevo, patata, cebolla
+Bostezo|Sueño, boca, cansado
+Estornudo|Nariz, mocos, achís
+Tos|Garganta, enfermo, sonido
+Mocos|Nariz, resfriado, pañuelo
+Barba|Pelo, cara, afeitar
+Bigote|Nariz, pelo, labio
+Calvo|Pelo, cabeza, perder
+Peluca|Pelo, disfraz, cabeza
+Chupete|Bebé, boca, chupar
+Ombligo|Barriga, agujero, cordón
+Gafas|Ver, ojos, cristal
+Cojín|Sofá, almohada, blando
+Tetera|Té, agua, taza
+Ensalada|Lechuga, tomate, verde`,
 "Fiesta": `Karaoke|Cantar, micrófono, canción, música, letra
 DJ|Música, discoteca, mezclar, canciones, mesa
 Cotilleo|Rumor, secreto, hablar, gente, contar
@@ -178,67 +238,87 @@ Tacones|Zapatos, altos, mujer, andar, pies
 Lentejuelas|Brillo, ropa, vestido, fiesta, coser
 Serpentina|Papel, fiesta, enrollada, lanzar, color
 Cuenta atrás|Segundos, tiempo, cero, empezar, reloj
-Último baile|Música, final, pista, bailar, noche`,
-"Absurdo": `Abuela ninja|Anciana, sigilo, artes marciales, vieja, espada
-Patata con corbata|Tubérculo, traje, oficina, nudo, comida
-Pato detective|Ave, pista, misterio, pico, investigar
-Váter inteligente|Baño, tecnología, inodoro, robot, sentarse
-Cangrejo peluquero|Pinzas, pelo, mar, cortar, tijeras
-Fantasma asalariado|Espíritu, nómina, trabajo, muerto, oficina
-Croqueta gigante|Bechamel, frita, enorme, comer, masa
-Unicornio en paro|Caballo, cuerno, desempleo, arcoíris, trabajo
-Caracol motero|Lento, moto, concha, casco, ruedas
-Gato contable|Felino, números, cuentas, facturas, maullar
-Pingüino en Benidorm|Ave, playa, frío, vacaciones, hielo
-Tiburón vegetariano|Pez, carne, plantas, mar, dientes
-Mosquito influencer|Picar, insecto, redes, seguidores, sangre
-Elefante invisible|Animal, trompa, ver, grande, desaparecer
-Paloma funcionaria|Ave, oficina, funcionario, volar, plaza
-Silla con ansiedad|Sentarse, nervios, mueble, estrés, patas
-Peluquín volador|Pelo, calvo, aire, volar, peluca
-Espagueti detective|Pasta, pistas, crimen, italiano, investigar
-Patinete medieval|Ruedas, castillo, edad, moverse, caballero
-Dragón asmático|Fuego, respirar, monstruo, alas, falta
-Aguacate millonario|Fruta, rico, dinero, verde, guacamole
-Tortilla extraterrestre|Huevos, patata, alien, nave, comida
-Cactus abrazable|Pinchos, planta, abrazo, verde, desierto
-Momia en discoteca|Egipto, vendas, fiesta, bailar, muerto
-Calcetín soltero|Pie, pareja, ropa, lavadora, solo
-Zombi camarero|Muerto, servir, restaurante, propina, bandeja
-Tostada con ego|Pan, orgullo, desayuno, presumir, crujiente
-Rana abogada|Saltar, juicio, ley, verde, tribunal
-Caballo en ascensor|Animal, subir, piso, jinete, botón
-Búho trasnochador|Ave, noche, ojos, dormir, tarde
-Sandía con licencia|Fruta, permiso, carnet, conducir, melón
-Espía de supermercado|Secreto, compras, agente, carrito, caja
-Vampiro con ajo|Sangre, dientes, noche, olor, cocina
-Oso en chanclas|Animal, playa, calzado, patas, montaña
-Pez con vértigo|Agua, aleta, altura, miedo, nadar
-Cuchara celosa|Cubierto, sopa, tenedor, envidia, comer
-Momia influencer|Vendas, redes, seguidores, Egipto, foto
-Ratón culturista|Queso, gimnasio, músculo, roedor, pesas
-Oruga con prisa|Insecto, caminar, rápido, patas, mariposa
-Tiburón dentista|Dientes, mar, consulta, pez, muela
-Sándwich fugitivo|Pan, escapar, comida, policía, relleno
-Gallo DJ|Ave, música, cantar, discoteca, amanecer
-Loro que susurra|Pájaro, hablar, bajo, plumas, repetir
-Medusa con paraguas|Mar, lluvia, tentáculos, agua, mojar
-Tortuga impaciente|Caparazón, lenta, esperar, reptil, prisa
-Nube en huelga|Cielo, lluvia, trabajo, protesta, blanco
-Aspiradora romántica|Limpiar, polvo, amor, casa, suelo
-Bruja influencer|Escoba, magia, redes, seguidores, hechizo
-Gusano con casco|Bicho, tierra, cabeza, protección, moto
-Pepinillo astronauta|Verdura, espacio, nave, verde, planeta
-Hormiga gigante|Insecto, enorme, colonia, pequeña, antenas
-Oveja sin cobertura|Lana, móvil, señal, campo, animal
-Cafetera filosófica|Café, pensar, máquina, preguntas, desayuno
-Erizo en un globo|Pinchos, animal, aire, explotar, inflar
-Pulpo malabarista|Tentáculos, ocho, circo, bolas, mar
-Cebra con pijama|Rayas, animal, dormir, ropa, África
-Galleta quejica|Dulce, protestar, horno, chocolate, comer
-Canguro cartero|Bolsa, carta, Australia, correo, saltar
-Panda con resaca|Oso, bambú, fiesta, dolor, beber
-Salmón en patinete|Pez, ruedas, río, nadar, eléctrico`,
+Último baile|Música, final, pista, bailar, noche
+Chupito|Vaso, bebida, pequeño
+Borracho|Alcohol, beber, equilibrio
+Risa floja|Reír, parar, gracioso
+Ataque de risa|Carcajada, gracioso, parar
+Pelea de almohadas|Cama, golpear, cojín
+Beso|Labios, boca, amor
+Novio|Pareja, relación, amor
+Novia|Pareja, relación, amor
+Enamorado|Amor, pareja, gustar
+Corazón|Latir, pecho, amor
+Sangría|Vino, bebida, fruta
+Peluche|Juguete, blando, oso
+Camisa hawaiana|Ropa, flores, playa
+Sombrero|Cabeza, gorro, vestir
+Gorro de fiesta|Cumpleaños, cabeza, cono
+Pelota de playa|Inflar, mar, arena
+Limón|Amarillo, ácido, fruta
+Cucaracha|Insecto, asco, negro
+Concurso de baile|Ganar, música, pasos
+Cámara lenta|Vídeo, despacio, velocidad`,
+"Absurdo": `Abuela ninja|Anciana, sigilo, artes marciales
+Patata con corbata|Tubérculo, traje, oficina
+Pato detective|Ave, pista, misterio
+Váter inteligente|Baño, tecnología, inodoro
+Cangrejo peluquero|Pinzas, pelo, mar
+Croqueta gigante|Bechamel, frita, enorme
+Caracol motero|Lento, moto, concha
+Pingüino en Benidorm|Ave, playa, frío
+Tiburón vegetariano|Pez, carne, plantas
+Peluquín volador|Pelo, calvo, aire
+Cactus abrazable|Pinchos, planta, abrazo
+Momia en discoteca|Egipto, vendas, fiesta
+Calcetín soltero|Pie, pareja, ropa
+Zombi camarero|Muerto, servir, restaurante
+Caballo en ascensor|Animal, subir, piso
+Vampiro con ajo|Sangre, dientes, noche
+Oso en chanclas|Animal, playa, calzado
+Tiburón dentista|Dientes, mar, consulta
+Tortuga impaciente|Caparazón, lenta, esperar
+Panda con resaca|Oso, bambú, fiesta
+Pedo|Gas, culo, olor
+Caca|Baño, marrón, váter
+Pedo ninja|Silencioso, olor, culo
+Culo|Nalgas, sentarse, trasero
+Barrigazo|Piscina, saltar, tripa
+Tirarse un pedo|Gas, olor, culo
+Hacer el mono|Animal, imitar, tonto
+Hacer el ridículo|Vergüenza, gente, gracia
+Pisar un lego|Juguete, pie, dolor
+Caída tonta|Suelo, tropezar, caer
+Patinazo|Resbalar, suelo, caer
+Tropezar con una alfombra|Caer, suelo, pie
+Váter atascado|Baño, agua, inodoro
+Papel en el culo|Baño, limpiar, trasero
+Chicle en el pelo|Masticar, pegar, cabeza
+Mordisco|Dientes, boca, morder
+Hacerse el muerto|Fingir, tumbarse, respirar
+Mirada de tonto|Cara, ojos, expresión
+Cara de asco|Gesto, olor, feo
+Patata frita gigante|Aceite, comida, enorme
+Pijama de dinosaurio|Dormir, ropa, reptil
+Pato de goma|Baño, amarillo, juguete
+Correr como un pollo|Ave, rápido, moverse
+Bailar fatal|Música, pasos, ritmo
+Cantar fatal|Voz, canción, desafinar
+Risa de villano|Malvado, carcajada, película
+Eructo gigante|Boca, gas, ruido
+Barriga cervecera|Cerveza, tripa, redonda
+Miedo a una cucaracha|Insecto, asco, gritar
+Gritar como un bebé|Llanto, pequeño, voz
+Pato mareado|Ave, vueltas, agua
+Caerse de la silla|Sentarse, suelo, mueble
+Ataque de hipo|Respirar, sonido, agua
+Comerse las uñas|Dedos, boca, nervios
+Pelo de loco|Cabeza, despeinado, cabello
+Mono con gafas|Animal, ojos, cristal
+Nariz de payaso|Circo, roja, cara
+Selfie horrible|Foto, móvil, cara
+Babero|Bebé, comida, cuello
+Lengua azul|Boca, color, caramelo`,
 "Sin filtro": `Expareja|Amor, romper, antes, relación, novio
 Pedos silenciosos|Olor, gas, culo, ruido, soltarse
 Cita desastrosa|Pareja, quedar, ligar, vergüenza, desastre
@@ -298,6 +378,56 @@ Pelea por el mando|Televisión, sofá, canal, control, discutir
 Drama de WhatsApp|Chat, mensajes, discusión, grupo, móvil
 FOMO|Miedo, perder, plan, fiesta, redes
 Cringe|Vergüenza, ajeno, incómodo, ridículo, pena
-Besos de abuela|Cariño, mayor, labios, mejilla, familia`
+Besos de abuela|Cariño, mayor, labios, mejilla, familia
+Sexo|Cama, pareja, relaciones
+Preservativo|Condón, protección, látex
+Orgasmo|Placer, clímax, sexo
+Masturbación|Solo, mano, sexo
+Sex shop|Tienda, juguetes, adultos
+Vibrador|Juguete, pilas, vibrar
+Lubricante|Gel, sexo, resbalar
+Lencería|Ropa interior, encaje, sexy
+Tangas|Ropa interior, culo, hilo
+Bikini|Playa, bañador, dos piezas
+Desnudo|Ropa, cuerpo, quitar
+Striptease|Baile, ropa, quitar
+Afrodisíaco|Deseo, comida, pasión
+Calentón|Deseo, calor, ligar
+Polvo de una noche|Sexo, ligar, dormir
+Sexo en la primera cita|Quedar, pareja, cama
+Amor de verano|Vacaciones, pareja, playa
+Cita romántica|Cena, pareja, velas
+Picardías|Lencería, ropa, noche
+Picante|Chile, calor, lengua
+Chupetón|Cuello, marca, beso
+Tensión sexual|Deseo, atracción, miradas
+Beso con lengua|Labios, boca, francés
+Pezones|Pecho, cuerpo, frío
+Tetas|Pecho, sujetador, mujer
+Pene|Anatomía, hombre, genitales
+Vulva|Anatomía, mujer, genitales
+Testículos|Anatomía, hombre, bolas
+Culo de gimnasio|Glúteos, sentadilla, entrenar
+Paquete|Pantalón, bulto, ropa
+Vello púbico|Pelo, íntimo, depilación
+Depilación íntima|Cera, pelo, zona
+Cama que hace ruido|Dormir, muelles, crujir
+Entrar sin llamar|Puerta, sorpresa, habitación
+Pillados en la cama|Descubrir, desnudo, pareja
+Vecinos ruidosos de noche|Pared, dormir, ruido
+Dormir desnudo|Cama, ropa, noche
+Ducha en pareja|Agua, jabón, dos
+Mensaje picante|Móvil, ligar, chat
+Foto sexy|Cámara, posar, imagen
+Match incómodo|Tinder, ex, aplicación
+Ligar en el gimnasio|Pesas, guapo, entrenar
+Beso con mal aliento|Boca, olor, labios
+Declararse borracho|Alcohol, amor, decir
+Ex celoso|Pareja, envidia, relación
+Amor no correspondido|Gustar, rechazo, pareja
+Cita que sale mal|Ligar, encuentro, desastre
+Tanga de leopardo|Ropa interior, animal, manchas
+Pijama sexy|Dormir, ropa, atractivo
+Despertar con resaca|Alcohol, cabeza, mañana`
 };
-window.CARD_PACKS = Object.fromEntries(Object.entries(PACKS).map(([name,raw])=>[name,raw.trim().split('\n').map(line=>{const [word,ban]=line.split('|');return {word,ban:ban.split(',').map(s=>s.trim()),pack:name};})]));
+window.CARD_PACKS = Object.fromEntries(Object.entries(PACKS).map(([name,raw])=>[name,raw.trim().split('\n').map(line=>{const [word,ban]=line.split('|');return {word,ban:ban.split(',').map(s=>s.trim()).slice(0,3),pack:name};})]));
