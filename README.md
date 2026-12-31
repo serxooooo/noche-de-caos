@@ -6,8 +6,8 @@ Arcade de fiesta para móviles, sin instalación ni cuentas. El primer juego, **
 ## Jugar juntos
 1. El anfitrión abre la web, pulsa **Crear sala** y escribe su nombre.
 2. Los demás escanean el QR de la sala o entran con su código de seis caracteres y su nombre. Admite 2–8 jugadores.
-3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias y modo de respuesta; pulsa **Empezar**.
-4. Solo el jugador que explica ve la carta. Los demás adivinan en voz alta. En modo pulsador, el servidor acepta al primero que pulse y el jugador responde en voz alta. Quien explica valida aciertos, faltas y saltos. El anfitrión controla pausas, turnos y correcciones.
+3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias, vigilante opcional y modo de respuesta. Las salas nuevas sugieren vigilante y Caos. Pulsa **Empezar**, revisa la guía y confirma.
+4. Con vigilante (mínimo 3 jugadores), explicador y vigilante ven la palabra y las prohibidas. Los demás ven únicamente el reto público (mímica, tarareo, baile, sonidos, etc.) y adivinan. El vigilante toca directamente el nombre del acertante, pasa la carta o sanciona una falta (−1 al explicador, puede quedar en negativo). Sin vigilante, el explicador conserva sus controles originales. En modo pulsador, el servidor acepta al primero que pulse y el jugador responde en voz alta. Todos rotan por los roles de forma equilibrada. El anfitrión controla pausas, turnos y correcciones.
 5. Al acabar, todos ven el marcador. Se puede recuperar la sesión en el mismo navegador. Las salas caducan a las 12 horas.
 
 También existe el modo local, con un único móvil, sin conexión al servidor. En ambos modos quien explica y quien acierta suman un punto (dos en cartas dobles), y todos tienen el mismo número de turnos.
@@ -15,7 +15,7 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 ## Arquitectura y mantenimiento
 - Frontend estático HTML/CSS/JavaScript en GitHub Pages (`main`, raíz del repositorio), sin build ni dependencias externas.
 - `game.js`: menú y motor local; `cards.js`: mazos; `online.js`: interfaz de salas; `qr-room.js`: QR generado localmente; `online-config.js`: URL y clave **publicable** de Supabase. Los tokens individuales permanecen en el navegador.
-- El modo online usa una función Edge `ndc-rooms-v1` y exclusivamente la tabla `public.ndc_rooms_v1` del proyecto Pulso. RLS bloquea acceso directo desde clientes; la función verifica tokens aleatorios individuales, permisos y versiones de estado. Las cartas se ocultan a quienes no explican. Sin secretos administrativos en el frontend.
+- El modo online usa una función Edge `ndc-rooms-v1` y exclusivamente la tabla `public.ndc_rooms_v1` del proyecto Pulso. RLS bloquea acceso directo desde clientes; la función verifica tokens aleatorios individuales, permisos y versiones de estado. Las cartas se ocultan a quienes adivinan; el vigilante puede verlas solo durante su turno. Los retos se publican sin revelar palabras ni prohibidas. Sin secretos administrativos en el frontend.
 - Actualización automática por consultas periódicas aproximadamente cada segundo mientras hay partida activa. Requiere internet; no necesita ChatGPT.
 - Para añadir otro juego, registra una entrada en `games` (`game.js`) y crea un motor independiente. El modo online puede evolucionar con funciones/tablas separadas por juego.
 
@@ -29,3 +29,5 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 `node --test tests/online.test.mjs` (motor, permisos, concurrencia, reloj, rotación, límites y privacidad).
 
 `NDC_LIVE_TEST=1 node tests/live-room.test.mjs` (backend real: una sala desechable y cinco clientes independientes; la cierra al finalizar). Ejecutar desde la raíz con Node 22+.
+
+`NDC_LIVE_TEST=1 node tests/live-referee.test.mjs` (cinco sesiones reales, rotación, permisos, sanciones, retos públicos, pulsadores y clasificación compartida; cierre automático de la sala).

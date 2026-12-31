@@ -75,3 +75,30 @@ test('room capacity, expired request, no hidden custom words',()=>{
  for(let i=0;i<3;i++)processRoom(r,{action:'join',token:t(),name:'Extra '+i},time);
  assert.throws(()=>processRoom(r,{action:'join',token:t(),name:'Noveno'},time),/llena/);
 });
+
+test('referee rotation: two rounds, permissions, one-touch awarding, fouls, and hidden cards',()=>{
+ const {r,call}=fixture('free',2);call(0,'config',{settings:{...r.settings,referee:true}});call(0,'start',{deck});
+ const counts=Array.from({length:5},()=>({teller:0,referee:0,guesser:0}));
+ for(let turn=0;turn<10;turn++){
+  const a=turn%5,j=(turn+1)%5,g=(turn+2)%5;
+  call(a,'begin');let states=Array.from({length:5},(_,i)=>call(i,'state'));
+  for(let i=0;i<5;i++){const expected=i===a?'teller':i===j?'referee':'guesser';assert.equal(states[i].role,expected);counts[i][expected]++;assert.equal(!!states[i].card,i===a||i===j);assert.equal(states[i].referee,r.players[j].id);assert(!('deck' in states[i]));}
+  assert.deepEqual(states[a].card,states[j].card);
+  let cardId=r.cardId;assert.throws(()=>call(a,'award',{cardId,id:r.players[g].id}),/vigilante/);assert.throws(()=>call(g,'foul',{cardId}),/vigilante/);assert.throws(()=>call(j,'award',{cardId,id:r.players[j].id}),/adivinar/);assert.throws(()=>call(j,'award',{cardId,id:r.players[a].id}),/adivinar/);
+  const before=r.players.map(p=>p.score);const rid=t();r.card.modifier={mult:2};call(j,'award',{cardId,id:r.players[g].id},time,rid);call(j,'award',{cardId,id:r.players[g].id},time,rid);assert.equal(r.players[a].score,before[a]+2);assert.equal(r.players[g].score,before[g]+2);assert.equal(r.players[j].score,before[j]);assert.throws(()=>call(j,'foul',{cardId}),/cambiado/);
+  call(j,'foul',{cardId:r.cardId});assert.equal(r.players[a].score,before[a]+1);call(j,'skip',{cardId:r.cardId});assert.equal(r.fouls,1);assert.equal(r.skips,1);call(j,'pause');assert.equal(call(g,'state').phase,'paused');call(j,'resume');call(j,'end');call(j,'next');
+ }
+ assert.equal(r.phase,'finished');for(const c of counts)assert.deepEqual(c,{teller:2,referee:2,guesser:6});assert.deepEqual(r.players.map(p=>p.score),[6,6,6,6,6]);assert.equal(call(1,'state').role,null);
+});
+test('referee buzzer honors priority; referee can sanction from zero; minimum players',()=>{
+ const {r,call}=fixture('buzzer');call(0,'config',{settings:{...r.settings,referee:true}});call(0,'kick',{id:r.players[4].id});call(0,'kick',{id:r.players[3].id});call(0,'kick',{id:r.players[2].id});assert.throws(()=>call(0,'start',{deck}),/tres/);
+ const other=t();processRoom(r,{action:'join',token:other,name:'Tercero'},time);call(0,'start',{deck});call(0,'begin');let id=r.cardId;
+ assert.throws(()=>call(1,'buzz',{cardId:id}),/pulsar/);assert.throws(()=>call(1,'award',{cardId:id,id:r.players[2].id}),/pulsador/);
+ call(1,'foul',{cardId:id});assert.equal(r.players[0].score,-1);id=r.cardId;
+ processRoom(r,{action:'buzz',token:other,requestId:t(),payload:{cardId:id}},time);call(1,'award',{cardId:id,id:r.buzz});assert.equal(r.players[0].score,0);assert.equal(r.players[2].score,1);
+});
+
+test('public challenge shows rule but not target or forbidden words to guessers',()=>{
+ const {r,call}=fixture('free');call(0,'config',{settings:{...r.settings,referee:true}});call(0,'start',{deck});call(0,'begin');r.card.modifier={type:'Baile',rule:'Solo puedes bailar.',mime:true,mult:2};
+ const g=call(2,'state');assert.equal(g.card,null);assert.deepEqual(g.challenge,{type:'Baile',rule:'Solo puedes bailar.',mult:2});assert(!JSON.stringify(g).includes(r.card.word));assert.equal(call(1,'state').card.word,r.card.word);
+});

@@ -1,6 +1,6 @@
 // Noche de Caos, authoritative multiplayer state machine.
 // Never send internal room objects, full decks or member capabilities to browsers.
-export const DEFAULT = Object.freeze({seconds:60,rounds:2,mode:'mixed',chaos:65,packs:['Clásico','Vida cotidiana','Fiesta','Absurdo'],answerMode:'free',sound:true});
+export const DEFAULT = Object.freeze({seconds:60,rounds:2,mode:'mixed',chaos:65,packs:['Clásico','Vida cotidiana','Fiesta','Absurdo'],answerMode:'free',referee:false,sound:true});
 const choices=['Clásico','Vida cotidiana','Fiesta','Absurdo','Sin filtro'];
 const opts=[
   {type:'Interpretación',rule:'Explica como si estuvieras muy enfadado.'},
@@ -19,6 +19,19 @@ const opts=[
   {type:'Restricción',rule:'No puedes utilizar números.'},
   {type:'Mímica',rule:'Solo gestos. Ni palabras ni sonidos.',mime:true},
   {type:'Mímica',rule:'Solo gestos. Mantén una mano detrás de la espalda.',mime:true},
+  {type:'Tarareo',rule:'Solo puedes tararear sonidos inventados. Nada de palabras, letras ni gestos.',mime:true},
+  {type:'Baile',rule:'Explica la palabra únicamente bailando. Sin hablar, señalar ni hacer sonidos.',mime:true},
+  {type:'Sonidos',rule:'Usa solo ruidos y efectos sonoros inventados. No puedes decir palabras.',mime:true},
+  {type:'Cámara lenta',rule:'Haz mímica a cámara lentísima. Nada de palabras ni sonidos.',mime:true},
+  {type:'Cara de póker',rule:'Explica con la cara completamente inexpresiva y sin mover las manos.'},
+  {type:'Alienígena',rule:'Habla con una voz de alienígena, alterna palabras con sonidos raros.'},
+  {type:'Museo',rule:'Adopta poses de estatua para dar pistas. Cambia de pose cada tres segundos. Sin hablar.',mime:true},
+  {type:'Teatro de calcetines',rule:'Explica como si tus dos manos fueran personajes discutiendo entre ellos.'},
+  {type:'Difícil',rule:'Solo puedes decir tres palabras en total. Aprovéchalas bien.',mult:2},
+  {type:'Difícil',rule:'Por cada pista debes dar una vuelta sobre ti mismo, sin prisa. No repitas pistas.',mult:2},
+  {type:'Difícil',rule:'Solo puedes utilizar verbos, nunca sustantivos ni adjetivos.',mult:2},
+  {type:'Difícil',rule:'Solo puedes hablar en preguntas que empiecen por «¿Y si…?».',mult:2},
+  {type:'Mímica',rule:'Solo puedes mover la cara. Prohibido hablar y mover las manos.',mime:true},
   {type:'Contrarreloj',rule:'¡Tienes 5 segundos! Esta carta vale doble.',limit:5,mult:2},
   {type:'Contrarreloj',rule:'¡Tienes 8 segundos! Esta carta vale doble.',limit:8,mult:2},
   {type:'Doble o nada',rule:'Acierto: doble puntuación. Si dices una prohibida, pierdes un punto.',mult:2,penalty:true},
@@ -48,7 +61,7 @@ export function sanitizeSettings(input={}){
  if(!packs.length)fail('Selecciona al menos un paquete.');
  const answerMode=input.answerMode==='buzzer'?'buzzer':'free';
  const custom=text(input.custom,5000);
- return {seconds,rounds,mode,chaos,packs,answerMode,custom,sound:input.sound!==false}
+ return {seconds,rounds,mode,chaos,packs,answerMode,referee:input.referee===true,custom,sound:input.sound!==false}
 }
 export function createRoom(code,name,token,now=Date.now()){
  if(!validToken(token))fail('Sesión no válida.');
@@ -69,11 +82,14 @@ export function member(room,token){
  return p
 }
 const active=room=>room.order[room.turn%room.order.length]||null;
+const referee=r=>r.settings.referee===true&&r.order.length>=3&&r.turn<r.order.length*r.settings.rounds?r.order[(r.turn+1)%r.order.length]:null;
+const isReferee=(r,p)=>referee(r)===p.id;
+const canGuess=(r,p)=>!isActive(r,p)&&!isReferee(r,p);
 const isHost=(r,p)=>r.host===p.id;
 const isActive=(r,p)=>active(r)===p.id;
 const hostOnly=(r,p)=>{if(!isHost(r,p))fail('Solo puede hacerlo el anfitrión.','FORBIDDEN',403)};
-const controls=(r,p)=>{if(!isHost(r,p)&&!isActive(r,p))fail('No es tu turno.','FORBIDDEN',403)};
-const tellerOnly=(r,p)=>{if(!isActive(r,p))fail('Solo quien explica puede hacerlo.','FORBIDDEN',403)};
+const controls=(r,p)=>{if(!isHost(r,p)&&!isActive(r,p)&&!isReferee(r,p))fail('No es tu turno.','FORBIDDEN',403)};
+const judgeOnly=(r,p)=>{if(referee(r)){if(!isReferee(r,p))fail('Solo el vigilante puede hacerlo.','FORBIDDEN',403)}else if(!isActive(r,p))fail('Solo quien explica puede hacerlo.','FORBIDDEN',403)};
 const phase=(r,...p)=>{if(!p.includes(r.phase))fail('Esta acción ya no está disponible.','STALE',409)};
 const checkCard=(r,payload)=>{if(payload.cardId!==r.cardId)fail('La carta ha cambiado.','STALE',409)};
 const cleanDeck=(cards,settings)=>{
@@ -113,24 +129,26 @@ export function applyAction(r,p,action,data={},now=Date.now()){
   case 'state':return;
   case 'config':hostOnly(r,p);phase(r,'lobby');r.settings=sanitizeSettings(data.settings);break;
   case 'kick':hostOnly(r,p);phase(r,'lobby');if(data.id===r.host)fail('No puedes expulsarte a ti mismo.');r.players=r.players.filter(x=>x.id!==data.id);break;
-  case 'start':hostOnly(r,p);phase(r,'lobby');if(r.players.length<2)fail('Necesitas al menos dos jugadores.');r.deck=cleanDeck(data.deck,r.settings);r.cursor=0;r.players.forEach(x=>{x.score=0;x.guessed=0;x.clues=0});r.turn=0;r.order=r.players.map(x=>x.id);r.phase='ready';r.card=null;r.cardId=null;r.hits=r.skips=r.fouls=0;r.remaining=r.settings.seconds*1000;break;
+  case 'start':hostOnly(r,p);phase(r,'lobby');if(r.players.length<2)fail('Necesitas al menos dos jugadores.');if(r.settings.referee&&r.players.length<3)fail('Con vigilante necesitas al menos tres jugadores.');r.deck=cleanDeck(data.deck,r.settings);r.cursor=0;r.players.forEach(x=>{x.score=0;x.guessed=0;x.clues=0});r.turn=0;r.order=r.players.map(x=>x.id);r.phase='ready';r.card=null;r.cardId=null;r.hits=r.skips=r.fouls=0;r.remaining=r.settings.seconds*1000;break;
   case 'begin':controls(r,p);phase(r,'ready');r.phase='playing';r.deadline=now+r.settings.seconds*1000;r.hits=r.skips=r.fouls=0;draw(r,now);break;
-  case 'buzz':phase(r,'playing');checkCard(r,data);if(r.settings.answerMode!=='buzzer'||isActive(r,p))fail('No puedes pulsar ahora.');if(!r.buzz)r.buzz=p.id;break;
-  case 'release':tellerOnly(r,p);phase(r,'playing');checkCard(r,data);r.buzz=null;break;
+  case 'buzz':phase(r,'playing');checkCard(r,data);if(r.settings.answerMode!=='buzzer'||!canGuess(r,p))fail('No puedes pulsar ahora.');if(!r.buzz)r.buzz=p.id;break;
+  case 'release':judgeOnly(r,p);phase(r,'playing');checkCard(r,data);r.buzz=null;break;
   case 'award':{
-   tellerOnly(r,p);phase(r,'playing');checkCard(r,data);
-   const other=r.players.find(x=>x.id===data.id&&x.id!==p.id);
-   if(!other)fail('Selecciona un jugador que pueda adivinar.');
-   const mult=r.card.modifier?.mult||1;p.score+=mult;p.clues++;other.score+=mult;other.guessed++;r.hits++;draw(r,now);break;
+   judgeOnly(r,p);phase(r,'playing');checkCard(r,data);
+   const other=r.players.find(x=>x.id===data.id&&canGuess(r,x));
+   const teller=r.players.find(x=>x.id===active(r));
+   if(!other||!teller)fail('Selecciona un jugador que pueda adivinar.');
+   if(referee(r)&&r.settings.answerMode==='buzzer'&&r.buzz!==other.id)fail('Solo puede puntuar quien tiene el pulsador.','FORBIDDEN',403);
+   const mult=r.card.modifier?.mult||1;teller.score+=mult;teller.clues++;other.score+=mult;other.guessed++;r.hits++;draw(r,now);break;
   }
-  case 'skip':case 'foul':tellerOnly(r,p);phase(r,'playing');checkCard(r,data);
-   if(action==='foul'){r.fouls++;if(r.card.modifier?.penalty)p.score=Math.max(0,p.score-1)}else r.skips++;
+  case 'skip':case 'foul':judgeOnly(r,p);phase(r,'playing');checkCard(r,data);
+   if(action==='foul'){r.fouls++;const teller=r.players.find(x=>x.id===active(r));if(r.settings.referee)teller.score--;else if(r.card.modifier?.penalty)teller.score=Math.max(0,teller.score-1)}else r.skips++;
    draw(r,now);break;
   case 'pause':controls(r,p);phase(r,'playing');r.remaining=Math.max(0,r.deadline-now);r.cardRemaining=r.cardDeadline?Math.max(0,r.cardDeadline-now):null;r.deadline=null;r.cardDeadline=null;r.phase='paused';break;
   case 'resume':controls(r,p);phase(r,'paused');r.deadline=now+r.remaining;r.cardDeadline=r.cardRemaining!==null?now+r.cardRemaining:null;r.phase='playing';break;
   case 'end':controls(r,p);phase(r,'playing','paused','ready');finishTurn(r);break;
   case 'next':controls(r,p);phase(r,'summary');r.turn++;if(r.turn>=r.order.length*r.settings.rounds)r.phase='finished';else{r.phase='ready';r.remaining=r.settings.seconds*1000;r.hits=r.skips=r.fouls=0}break;
-  case 'adjust':{hostOnly(r,p);const target=r.players.find(x=>x.id===data.id);if(!target||![-1,1].includes(+data.delta))fail('Ajuste incorrecto.');target.score=Math.max(0,target.score+ +data.delta);break}
+  case 'adjust':{hostOnly(r,p);const target=r.players.find(x=>x.id===data.id);if(!target||![-1,1].includes(+data.delta))fail('Ajuste incorrecto.');target.score=r.settings.referee?target.score+ +data.delta:Math.max(0,target.score+ +data.delta);break}
   case 'lobby':hostOnly(r,p);r.phase='lobby';r.order=[];r.turn=0;r.deck=[];r.card=null;r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;r.hits=r.skips=r.fouls=0;break;
   case 'close':hostOnly(r,p);r.phase='closed';r.card=null;r.deck=[];r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;break;
   default:fail('Acción desconocida.');
@@ -138,8 +156,8 @@ export function applyAction(r,p,action,data={},now=Date.now()){
  r.rev++;
 }
 export function snapshot(r,p,now=Date.now()){
- const mine=isActive(r,p);
- return {code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score,guessed,clues,seen})=>({id,name,score,guessed,clues,online:now-seen<30000})),settings:isHost(r,p)?r.settings:{...r.settings,custom:''},phase:r.phase,turn:r.turn,active:active(r),maxTurns:r.order.length*r.settings.rounds,deadline:r.deadline,remaining:r.remaining,cardDeadline:r.cardDeadline,cardRemaining:r.cardRemaining,cardId:r.cardId,card:mine?r.card:null,buzz:r.buzz,hits:r.hits,skips:r.skips,fouls:r.fouls,rev:r.rev,serverNow:now}
+ const mine=isActive(r,p)||isReferee(r,p);
+ return {code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score,guessed,clues,seen})=>({id,name,score,guessed,clues,online:now-seen<30000})),settings:isHost(r,p)?r.settings:{...r.settings,custom:''},phase:r.phase,turn:r.turn,active:active(r),referee:referee(r),role:r.order.length&&r.turn<r.order.length*r.settings.rounds?(isReferee(r,p)?'referee':isActive(r,p)?'teller':'guesser'):null,maxTurns:r.order.length*r.settings.rounds,deadline:r.deadline,remaining:r.remaining,cardDeadline:r.cardDeadline,cardRemaining:r.cardRemaining,cardId:r.cardId,card:mine?r.card:null,challenge:r.phase==='playing'&&r.card?.modifier?{type:r.card.modifier.type,rule:r.card.modifier.rule,mult:r.card.modifier.mult||1}:null,buzz:r.buzz,hits:r.hits,skips:r.skips,fouls:r.fouls,rev:r.rev,serverNow:now}
 }
 // Process a request on a cloned row. The persistence layer uses CAS to prevent double scoring.
 export function processRoom(r,req,now=Date.now()){
