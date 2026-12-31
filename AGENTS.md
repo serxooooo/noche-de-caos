@@ -82,3 +82,11 @@ No hay dependencias npm, framework, bundler ni servidor propio. JavaScript está
 
 - Boca Cerrada online y local implementados. Lobby por QR, cinco roles distribuidos por turno, retos públicos, marcador y tutorial; backend v3 de Edge. En la versión 3 se probó una partida completa en cinco sesiones de navegador y en 5 clientes RPC, no cinco teléfonos físicos. La v4 amplía y simplifica mazos sin necesidad de cambios de Supabase. Los tests del motor y del mazo están incluidos en el repo.
 - Próxima tarea: elegir y crear un segundo minijuego. Priorizar diversión absurda, interacción cara a cara y facilidad para jugar en el móvil; no inventar integraciones de pago ni asumir requisitos todavía no acordados.
+
+## Versión 6: Bingo musical, Teléfono dibujado y reconexión
+
+- **Bingo** (`bingo.mjs`, `bingo-online.js`): independiente de la fase de la sala; sobrevive a `lobby` y a los cambios de juego. Acciones `bingo_start`, `bingo_mark`, `bingo_stop`. Cartón numerado por jugador (`number`); el de 6 es una rejilla 3×3 con un hueco (`-1`, `null` en el snapshot) por fila. ListenBrainz se consulta como mucho cada 8 s. Marcado manual, o automático leyendo los datos públicos de ListenBrainz (`listens` y `playing-now`, sin clave; Last.fm se descartó porque desde diciembre de 2026 exige Pro). No usa la API de Spotify: su política de desarrolladores prohíbe juegos.
+- **Teléfono dibujado** (`telefono.mjs`, `telefono-online.js`): 3–12 jugadores, fases `tel_write/tel_draw/tel_guess/tel_show`, acciones `tel_submit/tel_skip/tel_next`. Dibujos como trazos vectoriales limitados.
+- Sala de hasta 30. Quien llega con una partida empezada queda en `pending` (solo bingo) hasta volver a `lobby`. `reseat` (anfitrión) crea un código de un solo uso de 10 min; `claim` lo canjea y traspasa el sitio. La sesión se recupera de `localStorage` al abrir el enlace. La sala caduca 12 h después de la última actividad.
+- La función se despliega con **cinco** archivos: `index.ts`, `engine.mjs`, `impostor.mjs`, `bingo.mjs`, `telefono.mjs`.
+- Pruebas: `node --test tests/online.test.mjs tests/cards.test.mjs tests/impostor.test.mjs tests/bingo-telefono.test.mjs`.

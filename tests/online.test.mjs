@@ -72,8 +72,8 @@ test('parallel buzzer requests retry against the authoritative committed state',
 test('room capacity, expired request, no hidden custom words',()=>{
  const {r,call}=fixture();call(0,'config',{settings:{...r.settings,custom:'secreto | prueba'}});
  assert.equal(call(1,'state').settings.custom,'');
- for(let i=0;i<3;i++)processRoom(r,{action:'join',token:t(),name:'Extra '+i},time);
- assert.throws(()=>processRoom(r,{action:'join',token:t(),name:'Noveno'},time),/llena/);
+ for(let i=0;r.players.length<30;i++)processRoom(r,{action:'join',token:t(),name:'Extra '+i},time);
+ assert.throws(()=>processRoom(r,{action:'join',token:t(),name:'Uno más'},time),/llena/);
 });
 
 test('referee rotation: two rounds, permissions, one-touch awarding, fouls, and hidden cards',()=>{

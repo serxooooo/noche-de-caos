@@ -70,7 +70,7 @@ function start(){
  room=next;turn=0;open=false;picks=[];
 }
 async function load(){
- if(!rules)rules=await import('./supabase/functions/ndc-rooms-v1/impostor.mjs?v=20261231.9');
+ if(!rules)rules=await import('./supabase/functions/ndc-rooms-v1/impostor.mjs?v=20261231.10');
 }
 root.addEventListener('input',ev=>{
  const t=ev.target;

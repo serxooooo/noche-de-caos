@@ -1,4 +1,5 @@
-import {createRoom,roomCode,member,processRoom,snapshot,GameError} from './engine.mjs';
+import {listened} from './bingo.mjs';
+import {createRoom,roomCode,member,processRoom,snapshot,syncBingo,GameError} from './engine.mjs';
 const table='ndc_rooms_v1';
 const base=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
 const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
@@ -43,11 +44,18 @@ async function handle(req:any){
  if(req.action==='create')return await create(req);
  const code=typeof req.code==='string'?req.code.toUpperCase():'';
  if(!/^[A-Z0-9]{6}$/.test(code))throw err('Introduce un código de seis caracteres.','INVALID',400);
+ let heard:any=null;
  for(let attempt=0;attempt<7;attempt++){
   const row=await load(code);const room=row.room;const now=Date.now();
+  // Only members trigger a lookup, at most every 20 seconds per room.
+  let synced=false;
+  if(room.bingo?.listener&&now-room.bingo.checkedAt>8000&&[...room.players,...(room.pending||[])].some((p:any)=>p.token===req.token)){
+   heard=heard||await listened(room.bingo);synced=syncBingo(room,heard.tracks,now,heard.error,heard.playing);
+  }
   const result=processRoom(room,req,now);
-  if(!result.changed)return result.value;
-  const updated=await db('PATCH',{code:'eq.'+code,version:'eq.'+row.version}, {room,version:Number(row.version)+1});
+  if(!result.changed&&!synced)return result.value;
+  // The room stays alive for 12 hours after its last activity, so a long night does not expire it.
+  const updated=await db('PATCH',{code:'eq.'+code,version:'eq.'+row.version}, {room,version:Number(row.version)+1,expires_at:new Date(now+ttl).toISOString()});
   if(updated?.data?.length===1)return result.value;
   await pause(15+Math.floor(Math.random()*60));
  }

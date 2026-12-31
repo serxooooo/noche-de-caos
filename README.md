@@ -40,3 +40,9 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 `NDC_LIVE_TEST=1 node tests/live-referee.test.mjs` (cinco sesiones reales, rotación, permisos, sanciones, retos públicos, pulsadores y clasificación compartida; cierre automático de la sala).
 
 `node --test tests/cards.test.mjs` (430 cartas únicas, tres prohibidas, compatibilidad del mazo completo con el motor, paquete adulto opcional).
+
+## Toda la noche: Bingo musical y Teléfono dibujado
+
+- **Bingo musical:** el anfitrión pega la lista de canciones y cada móvil recibe un cartón numerado. Se marca a mano o solo, a través de ListenBrainz (gratis). Se puede seguir jugando a otros juegos mientras tanto.
+- **Teléfono dibujado:** escribe, dibuja, adivina y mirad cómo se deforma (3 a 12 jugadores).
+- Si cierras la web, abre de nuevo el enlace de la sala y recuperas tu sitio. Si cambias de móvil, el anfitrión te da un QR con el botón 📲.
