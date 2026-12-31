@@ -40,3 +40,9 @@ button.bingo-cell{font:inherit;color:inherit;background:transparent;width:100%;c
 .tel-color{aspect-ratio:1;min-height:0;padding:0;border-radius:50%;border:2px solid #ffffff55}
 .tel-color.selected{outline:3px solid #ffbd55;outline-offset:2px}
 .game-pick:last-child:nth-child(odd){grid-column:1/-1}
+
+.rd-card{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;min-height:260px;padding:24px;border-radius:22px;background:#fff;color:#16141f;text-align:center;box-shadow:0 12px 36px #0008;transition:transform .2s,background .15s}
+.rd-card strong{font-size:clamp(30px,9vw,46px);line-height:1.1;overflow-wrap:anywhere}.rd-card small{opacity:.6}.rd-card.yes{background:#a4f078}.rd-card.no{background:#ff7299}
+#rd-turn,.online-app:has(.rd-card){overflow-x:clip}
+.rd-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;text-align:center}.rd-teams .stack{margin:0;align-content:start}
+.rd-board{width:100%;border-collapse:collapse;text-align:center}.rd-board td,.rd-board th{padding:6px 4px}.rd-board td:first-child{text-align:left}
