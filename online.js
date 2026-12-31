@@ -1,0 +1,193 @@
+/* Noche de Caos: shared-room interface. All authoritative decisions live on the server. */
+(()=>{
+'use strict';
+const app=document.getElementById('app');
+const CFG=window.NDC_CONFIG;
+const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>letters[v%letters.length]).join('');
+const token=()=>crypto.randomUUID();
+const btn=(label,action,cls='',disabled=false)=>'<button data-online="'+E(action)+'" class="'+cls+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+const color=['#ffbd55','#b2a1ff','#a4f078','#ff96af','#83d9ef','#ff9d73','#d7d4ff','#f4e486'];
+const baseURL='https://serxooooo.github.io/noche-de-caos/';
+const defaults={seconds:60,rounds:2,mode:'mixed',chaos:65,packs:['Clásico','Vida cotidiana','Fiesta','Absurdo'],answerMode:'free',sound:true,custom:''};
+const qs=new URLSearchParams(location.search);
+const invite=(code)=>baseURL+'?room='+encodeURIComponent(code);
+const read=(storage,key)=>{try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}};
+const put=(storage,key,value)=>{try{storage.setItem(key,JSON.stringify(value))}catch{}};
+const remove=(storage,key)=>{try{storage.removeItem(key)}catch{}};
+const savedKey='ndc-online-v1', nameKey='ndc-player-name';
+const last=()=>read(localStorage,savedKey);
+let session=null,screen='home',active=false,snapshot=null,draft=null,modal=null,error='',busy=false,connected=false,lastSig='',pollTimer=0,clockTimer=0,seq=0,offset=0,modalCard=null,previousPhase='',soundCtx=null,createdName='',joinName='',joinCode='',configDirty=false;
+const me=()=>snapshot?.players.find(p=>p.id===snapshot.me);
+const isHost=()=>snapshot?.host===snapshot?.me;
+const isActive=()=>snapshot?.active===snapshot?.me;
+const controller=()=>isHost()||isActive();
+const av=(p,i)=>'<span class="avatar" style="background:'+color[i%color.length]+'">'+E(p.name[0].toUpperCase())+'</span>';
+const roster=(score=false,modify=false)=>'<div class="online-roster">'+[...snapshot.players].sort((a,b)=>score?b.score-a.score:0).map((p,i)=>'<div class="online-person">'+av(p,i)+'<div class="online-person-name"><strong>'+E(p.name)+(p.id===snapshot.me?' <span class="muted smalltext">(tú)</span>':'')+'</strong><span class="caption">'+(p.id===snapshot.host?'Anfitrión':p.online?'Conectado':'Desconectado')+'</span></div>'+(score?'<b class="online-score">'+p.score+'</b>':'<span class="presence '+(p.online?'up':'')+'" aria-label="'+(p.online?'Conectado':'Desconectado')+'"></span>')+(modify?(score?btn('−','adjust:'+p.id+':-1','secondary mini')+btn('+','adjust:'+p.id+':1','secondary mini'):(p.id!==snapshot.host?btn('Quitar','kick:'+p.id,'secondary small'):'') ):'')+'</div>').join('')+'</div>';
+function status(){return '<span class="status online-status '+(connected?'connected':'')+'">'+(connected?'● En línea':busy?'Conectando…':'● Reconectando…')+'</span>'}
+function top(title='Multijugador'){return '<header class="online-top"><button class="brand secondary small" data-online="home"><span class="logo">!</span> NOCHE DE CAOS</button>'+ (session?status():'')+'</header><div class="row"><div><div class="tag">Boca Cerrada</div><h2>'+E(title)+'</h2></div>'+(session?'<span class="room-chip">'+E(session.code)+'</span>':'')+'</div>'}
+function renderError(){return '<div id="online-error" '+(error?'':'hidden')+' class="notice online-error" role="alert">'+E(error)+'</div>'}
+function shell(html){app.innerHTML='<div class="app online-app">'+html+'</div>';if(modal)renderModal();updateClock()}
+function entry(which,code=''){active=true;screen=which;stop();snapshot=null;modal=null;error='';busy=false;session=null;joinCode=code||joinCode;joinName=read(localStorage,nameKey)||joinName;createdName=read(localStorage,nameKey)||createdName;render()}
+function returnHome(){seq++;stop();active=false;screen='home';snapshot=null;session=null;modal=null;error='';history.replaceState(null,'',location.pathname);home()}
+function showError(message){error=String(message||'Se ha producido un error.');const el=document.getElementById('online-error');if(el){el.textContent=error;el.hidden=false}else render()}
+function clearError(){error='';const el=document.getElementById('online-error');if(el){el.textContent='';el.hidden=true}}
+function stop(){clearTimeout(pollTimer);clearInterval(clockTimer);pollTimer=0;clockTimer=0}
+function own(){return active&&session}
+async function rpc(action,extra={},id=token()){
+ if(!CFG?.endpoint||!CFG?.key)throw new Error('Las salas aún no están disponibles.');
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),9000);
+ try{
+  const res=await fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.key},body:JSON.stringify({action,...(session?{code:session.code,token:session.token}:{}),...extra,requestId:id}),signal:controller.signal});
+  let data;try{data=await res.json()}catch{throw new Error('No se pudo obtener respuesta de la sala.')}
+  if(!res.ok||data.error){const ex=new Error(data.error||'No se pudo conectar.');ex.code=data.code;ex.status=res.status;throw ex}
+  return data
+ }catch(ex){if(ex.name==='AbortError')throw new Error('La conexión tarda demasiado. Vuelve a intentarlo.');throw ex}
+ finally{clearTimeout(timeout)}
+}
+function persist(){put(sessionStorage,savedKey,session);put(localStorage,savedKey,session);if(me()?.name)put(localStorage,nameKey,me().name)}
+function connection(ok){connected=ok;const el=document.querySelector('.online-status');if(el){el.textContent=ok?'● En línea':'● Reconectando…';el.classList.toggle('connected',ok)}}
+function apply(data){
+ offset=data.serverNow-Date.now();
+ const old=snapshot,changedPhase=old&&old.phase!==data.phase;
+ snapshot=data;screen='room';connected=true;
+ if(data.phase==='closed'){stop();remove(sessionStorage,savedKey);if(last()?.token===session?.token)remove(localStorage,savedKey);session=null;screen='closed';modal=null;render();return}
+ if(data.phase==='lobby'&&(!draft||old?.phase!=='lobby')){draft={...defaults,...data.settings,packs:[...data.settings.packs]};configDirty=false}
+ if(modal==='award'&&(data.cardId!==modalCard||data.phase!=='playing'))modal=null;
+ if(changedPhase&&data.phase!=='playing'&&modal==='award')modal=null;
+ if(changedPhase&&data.phase==='summary'&&data.settings.sound)beep('end');
+ if(old?.phase==='playing'&&old.cardId!==data.cardId&&data.hits>old.hits&&data.settings.sound)beep('hit');
+ const sig=JSON.stringify({...data,serverNow:0,players:data.players.map(p=>({...p,online:p.online}))});
+ if(sig!==lastSig||!old){
+   const focused=document.activeElement;
+   if(!(data.phase==='lobby'&&focused&&['INPUT','TEXTAREA','SELECT'].includes(focused.tagName)&&document.getElementById('online-lobby'))){lastSig=sig;render()}
+ }
+ updateClock();connection(true)
+}
+function schedule(){clearTimeout(pollTimer);if(!own()||busy)return;pollTimer=setTimeout(refresh,document.hidden?4500:snapshot?.phase==='playing'?1000:1400)}
+async function refresh(){
+ if(!own()||busy)return;
+ const my=++seq;try{const data=await rpc('state');if(my!==seq||!own())return;apply(data);if(error==='Sin conexión. Reconectando automáticamente…')clearError()}
+ catch(e){if(my!==seq||!own())return;connection(false);if(['NOT_MEMBER','NOT_FOUND','CLOSED'].includes(e.code)){stop();remove(sessionStorage,savedKey);if(last()?.token===session?.token)remove(localStorage,savedKey);session=null;screen='closed';error=e.message;modal=null;render();return}showError('Sin conexión. Reconectando automáticamente…')}
+ finally{if(my===seq)schedule()}
+}
+async function connect(mode){
+ if(busy)return;
+ const name=(mode==='create'?createdName:joinName).trim();if(!name){showError('Escribe tu nombre para continuar.');return}
+ let code=mode==='create'?newCode():joinCode.trim().toUpperCase().replace(/\s/g,'');if(code.length!==6||!/^([A-Z0-9]){6}$/.test(code)){showError('Introduce el código de seis caracteres.');return}
+ busy=true;clearError();render();
+ try{
+  session={code,token:token()};
+  const data=await rpc(mode,{name});if(data.code!==session.code)session.code=data.code;
+  persist();history.replaceState(null,'',location.pathname+'?room='+data.code);busy=false;draft=null;lastSig='';apply(data);persist();schedule();clockTimer=setInterval(updateClock,200);beep('start')
+ }catch(e){session=null;busy=false;showError(e.message);render()}
+}
+async function resume(s){
+ if(!s?.token||!s?.code)return entry('join');
+ active=true;screen='connecting';session=s;error='';busy=true;snapshot=null;lastSig='';draft=null;render();
+ try{const data=await rpc('state');persist();history.replaceState(null,'',location.pathname+'?room='+data.code);busy=false;apply(data);schedule();clockTimer=setInterval(updateClock,200)}
+ catch(e){busy=false;if(['NOT_MEMBER','NOT_FOUND','CLOSED'].includes(e.code)){remove(sessionStorage,savedKey);if(last()?.token===s.token)remove(localStorage,savedKey);session=null;screen='closed';error=e.message;render()}else{screen='retry';error=e.message;render()}}
+}
+async function run(action,payload={},opts={}){
+ if(!own()||busy)return false;
+ busy=true;clearTimeout(pollTimer);++seq;clearError();setBusy(true);
+ const rid=token();
+ try{
+  let data;
+  // Retry one network failure with the same id; the server deduplicates mutations.
+  try{data=await rpc(action,{payload},rid)}catch(e){if(e.code&&e.code!=='RETRY'&&e.code!=='SERVER')throw e;data=await rpc(action,{payload},rid)}
+  busy=false;modal=opts.keepModal?modal:null;apply(data);if(!opts.keepModal)document.querySelector('.overlay')?.remove();setBusy(false);return true
+ }catch(e){busy=false;setBusy(false);showError(e.code==='STALE'?'La carta o el turno ha cambiado.':e.message);if(e.code==='STALE')modal=null;await refresh();return false}
+ finally{if(!opts.noSchedule)schedule()}
+}
+function setBusy(on){document.querySelectorAll('.online-app button[data-online], .online-modal button[data-online]').forEach(b=>{if(on){b.dataset.wasDisabled=b.disabled?'1':'0';b.disabled=true}else if('wasDisabled'in b.dataset){b.disabled=b.dataset.wasDisabled==='1';delete b.dataset.wasDisabled}})}
+function beep(kind){try{if(snapshot&&snapshot.settings.sound===false)return;soundCtx=soundCtx||new (window.AudioContext||window.webkitAudioContext)();soundCtx.resume();const o=soundCtx.createOscillator(),g=soundCtx.createGain(),t=soundCtx.currentTime;o.type='sine';o.frequency.setValueAtTime(kind==='end'?220:660,t);o.frequency.exponentialRampToValueAtTime(kind==='end'?120:920,t+.15);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(soundCtx.destination);o.start();o.stop(t+.21)}catch{}}
+function opts(field,items){return '<div class="options">'+items.map(([v,l])=>btn(l,'draft:'+field+':'+v,String(draft[field])===String(v)?'selected':'')).join('')+'</div>'}
+function settingsPanel(){return '<section class="panel stack"><h3>Configurar partida</h3><div class="section"><label>Duración del turno</label>'+opts('seconds',[[30,'30 s'],[45,'45 s'],[60,'60 s'],[90,'90 s']])+'</div><div class="section"><label>Turnos por jugador</label>'+opts('rounds',[[1,'1'],[2,'2'],[3,'3'],[4,'4']])+'</div><div class="section"><label>Tipo de cartas</label>'+opts('mode',[['classic','Clásico'],['mixed','Mixto'],['chaos','Caos']])+'</div>'+(draft.mode!=='classic'?'<div class="section"><div class="row"><label>Nivel de caos</label><strong id="online-chaos-value">'+draft.chaos+'%</strong></div><input id="online-chaos" aria-label="Nivel de caos" type="range" min="0" max="100" step="5" value="'+draft.chaos+'"></div>':'')+'<div class="section"><label>Cómo responder</label>'+opts('answerMode',[['free','En voz alta'],['buzzer','Pulsador']])+'<p class="smalltext">'+(draft.answerMode==='buzzer'?'El primer móvil que pulse tiene prioridad.':'Todos responden verbalmente; quien explica indica quién acertó.')+'</p></div><label class="toggle">Efectos sonoros<input type="checkbox" id="online-sound" '+(draft.sound?'checked':'')+'></label><div class="section"><label>Paquetes</label><div class="chips">'+Object.keys(CARD_PACKS).map(p=>btn(E(p),'pack:'+p,'chip '+(draft.packs.includes(p)?'selected':''))).join('')+'</div></div><div class="section"><label for="online-custom">Bromas internas (opcional)</label><textarea id="online-custom" placeholder="Palabra | prohibida 1, prohibida 2…\nUna por línea">'+E(draft.custom||'')+'</textarea></div>'+btn('Guardar ajustes','save-config','secondary wide')+'</section>'}
+function lobby(){const count=snapshot.players.length;const qr=window.partyQR?.(invite(session.code))||'';return top('Sala de espera')+'<div class="stack" id="online-lobby"><section class="panel stack center"><span class="tag">CÓDIGO DE SALA</span><strong class="room-code">'+E(session.code)+'</strong>'+(isHost()?'<div class="online-qr">'+qr+'</div><p>Que tus amigos escaneen el QR con la cámara o introduzcan el código.</p>'+btn('Copiar enlace de invitación','copy-invite','secondary wide'):'<p>Espera a que '+E(snapshot.players.find(p=>p.id===snapshot.host)?.name||'el anfitrión')+' inicie la partida.</p>')+'</section><section class="panel stack"><div class="row"><h3>Jugadores</h3><span class="status">'+count+'/8</span></div>'+roster(false,isHost())+'</section>'+(isHost()?settingsPanel()+btn(count<2?'Esperando a más jugadores…':'Empezar partida','start','primary wide',count<2)+btn('Cerrar sala','close-room','secondary wide'):'<div class="notice">Ya estás dentro. No cierres esta pantalla.</div>')+renderError()+'</div>'}
+const playerName=id=>snapshot.players.find(p=>p.id===id)?.name||'Jugador';
+const roundInfo=()=> 'Ronda '+(Math.floor(snapshot.turn/Math.max(1,snapshot.players.length))+1)+'/'+snapshot.settings.rounds+' · Turno '+(snapshot.turn+1)+'/'+snapshot.maxTurns;
+function liveControls(){return controller()?'<div class="row">'+btn(snapshot.phase==='paused'?'Reanudar':'Pausar',snapshot.phase==='paused'?'resume':'pause','secondary small')+(isHost()?btn('Gestionar','manage','secondary small'):'')+'</div>':isHost()?btn('Gestionar','manage','secondary small'):''}
+function play(){
+ const a=isActive(), c=snapshot.card, m=c?.modifier, buzzer=snapshot.settings.answerMode==='buzzer';
+ let html=top(a?'Te toca explicar':playerName(snapshot.active)+' explica')+'<div class="stack"><div class="game-top"><div class="row"><span class="tag">'+roundInfo()+'</span><span class="timer" id="online-timer"></span></div><div class="progress"><i id="online-progress"></i></div></div>'+liveControls();
+ if(snapshot.phase==='paused')return html+'<section class="panel stack center"><div class="bigemoji">⏸️</div><h2>Partida en pausa</h2><p>'+ (controller()?'Pulsa Reanudar cuando estéis listos.':'Espera a que el anfitrión o quien explica reanude.')+'</p></section>'+renderError()+'</div>';
+ if(a&&c){
+  html+='<article class="gamecard"><div class="type"><span>'+E(m?.type||'Clásica')+'</span><span>'+(m?.limit?'<span id="online-cardtimer"></span>':(m?.mult||1)+'× puntos')+'</span></div><div class="word">'+E(c.word)+'</div>'+(m?.mime?'<div style="text-align:center;font-size:48px">🤐</div>':'<div class="ban">'+c.ban.map(b=>'<div><b>×</b>'+E(b)+'</div>').join('')+'</div>')+'<div class="rule">'+E(m?.rule||'Sin decir la palabra ni las prohibidas. Tampoco sus variantes.')+'</div></article>'+(buzzer&&snapshot.buzz?'<div class="notice"><b>'+E(playerName(snapshot.buzz))+'</b> ha pulsado primero.</div><div class="actions">'+btn('Fallo / liberar','release','secondary')+btn('¡Acierto!','award-buzz','green')+'</div>':'<div class="actions">'+btn('Pasar','skip','secondary')+btn('¡Acierto!','award','green')+'</div>')+btn('Palabra prohibida / falta','foul','pink wide')+'<p class="foot">'+snapshot.hits+' aciertos · La carta solo aparece en tu móvil.</p>'
+ }else{
+  html+='<section class="panel stack center audience"><div class="bigemoji">'+(buzzer?'🔔':'👂')+'</div><h2>'+E(playerName(snapshot.active))+' está explicando</h2><p>'+ (buzzer?'Pulsa cuando sepas la respuesta.':'Escucha las pistas y responde en voz alta. No necesitas tocar el móvil.')+'</p>'+(buzzer?(snapshot.buzz?'<div class="notice">'+(snapshot.buzz===snapshot.me?'¡Tienes prioridad! Di tu respuesta.':E(playerName(snapshot.buzz))+' tiene prioridad para responder.')+'</div>'+btn('¡LA SÉ!','buzz','buzz-button',true):btn('¡LA SÉ!','buzz','buzz-button')):'')+'</section><section class="panel"><div class="row"><h3>Marcador</h3><strong>'+E(me()?.score||0)+' pts</strong></div>'+roster(true)+'</section>'
+ }
+ return html+renderError()+'</div>'
+}
+function ready(){return top('Siguiente turno')+'<div class="stack"><section class="panel stack center"><span class="tag">'+roundInfo()+'</span><div class="bigemoji">🤫</div><h1 style="font-size:38px">'+E(playerName(snapshot.active))+'</h1><h3>'+ (isActive()?'Te toca explicar':'Le toca explicar')+'</h3><p>'+ (controller()?'Pulsa cuando estéis todos preparados.':'Espera a que empiece el turno.')+'</p>'+(controller()?btn('Empezar turno','begin','primary wide'):'')+'</section><section class="panel"><h3>Marcador</h3>'+roster(true)+'</section>'+(isHost()?btn('Gestionar partida','manage','secondary wide'):'')+renderError()+'</div>'}
+function summary(){return top('Turno terminado')+'<div class="stack"><section class="panel stack center"><span class="tag">'+roundInfo()+'</span><div class="bigemoji">⏱️</div><h2>'+E(playerName(snapshot.active))+'</h2><h1 style="font-size:44px;color:var(--green)">'+snapshot.hits+'</h1><p>Aciertos · '+snapshot.skips+' saltadas · '+snapshot.fouls+' faltas</p>'+(controller()?btn(snapshot.turn+1>=snapshot.maxTurns?'Ver clasificación final':'Siguiente jugador','next','primary wide'):'<p>Esperando al siguiente turno…</p>')+'</section><section class="panel"><h3>Marcador</h3>'+roster(true)+'</section>'+(isHost()?btn('Gestionar','manage','secondary wide'):'')+renderError()+'</div>'}
+function finished(){let max=Math.max(...snapshot.players.map(p=>p.score)),w=snapshot.players.filter(p=>p.score===max);return top('Clasificación final')+'<div class="stack"><section class="hero center"><div class="bigemoji">🏆</div><div class="tag">'+(w.length>1?'Empate':'Ganador')+'</div><h1 style="font-size:36px;max-width:none;overflow-wrap:anywhere">'+E(w.map(p=>p.name).join(' y '))+'</h1><strong>'+max+' puntos</strong></section><div class="panel">'+roster(true)+'</div>'+(isHost()?btn('Jugar otra partida','lobby','primary wide')+btn('Gestionar','manage','secondary wide'):'<p class="center">Esperando al anfitrión.</p>')+renderError()+'</div>'}
+function render(){
+ if(!active)return;
+ if(screen==='create'||screen==='join'){
+  const create=screen==='create';shell(top(create?'Crear sala':'Unirse a sala')+'<div class="stack"><section class="panel stack"><div class="bigemoji center">'+(create?'🎮':'👋')+'</div><p>'+ (create?'Crea una sala y comparte el QR con el grupo.':'Introduce tu nombre y el código que te ha dado el anfitrión.')+'</p><label for="online-name">Tu nombre</label><input id="online-name" maxlength="24" autocomplete="nickname" placeholder="Ej. Sergio" value="'+E(create?createdName:joinName)+'" '+(busy?'disabled':'')+'>'+(create?'':'<label for="online-code">Código de sala</label><input id="online-code" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="ABC123" value="'+E(joinCode)+'" '+(busy?'disabled':'')+'>')+btn(busy?'Conectando…':create?'Crear sala':'Unirme a la sala',create?'create-submit':'join-submit','primary wide',busy)+renderError()+'</section>'+btn('Volver','home','secondary wide')+'</div>');return
+ }
+ if(screen==='connecting'||screen==='retry'||screen==='closed'){shell(top(screen==='closed'?'Sala no disponible':'Conectando')+'<div class="stack"><section class="panel stack center"><div class="bigemoji">'+(screen==='closed'?'👋':'🔄')+'</div><h2>'+ (screen==='closed'?'La sala ha terminado':busy?'Un momento…':'No pudimos conectar')+'</h2>'+renderError()+(screen==='retry'?btn('Reintentar','resume-session','primary wide'):'')+btn('Volver al menú','home','secondary wide')+'</section></div>');return}
+ if(!snapshot)return;
+ const ph=snapshot.phase;
+ shell(ph==='lobby'?lobby():ph==='ready'?ready():ph==='summary'?summary():ph==='finished'?finished():play());
+ if(busy)setBusy(true)
+}
+function updateClock(){
+ if(!snapshot)return;const t=document.getElementById('online-timer');if(!t)return;
+ const now=Date.now()+offset;const ms=snapshot.phase==='paused'?snapshot.remaining:Math.max(0,(snapshot.deadline||now)-now);
+ t.textContent=Math.ceil(ms/1000)+' s';t.classList.toggle('danger',ms<=10000);
+ const bar=document.getElementById('online-progress');if(bar)bar.style.width=Math.max(0,Math.min(100,ms/(snapshot.settings.seconds*1000)*100))+'%';
+ const ct=document.getElementById('online-cardtimer');if(ct)ct.textContent='⚡ '+Math.ceil(Math.max(0,(snapshot.cardDeadline||now)-now)/1000)+' s';
+}
+function renderModal(){
+ document.querySelector('.overlay')?.remove();if(!modal)return;
+ let html='';
+ if(modal==='award'){html='<h2>¿Quién ha acertado?</h2><p>Selecciona a quien respondió correctamente.</p>'+snapshot.players.filter(p=>p.id!==snapshot.me).map(p=>btn(E(p.name),'give:'+p.id,'wide')).join('')+btn('Cancelar','close-modal','secondary wide')}
+ if(modal==='manage'){html='<h2>Gestionar partida</h2><p>Corrige puntos o controla el turno.</p>'+roster(true,true)+ (['playing','paused','ready'].includes(snapshot.phase)?btn('Terminar turno','end','secondary wide'):'')+btn('Volver a la sala de espera','confirm-lobby','secondary wide')+btn('Cerrar sala','close-room','pink wide')+btn('Seguir jugando','close-modal','primary wide')}
+ if(modal==='confirm-lobby')html='<h2>¿Volver a sala de espera?</h2><p>La partida actual termina. Podrás configurar otra y conservar los jugadores conectados.</p>'+btn('Volver a la sala','lobby','primary wide')+btn('Cancelar','close-modal','secondary wide');
+ if(modal==='close')html='<h2>¿Cerrar la sala?</h2><p>Los demás ya no podrán seguir jugando en esta sala.</p>'+btn('Cerrar definitivamente','close-confirm','pink wide')+btn('Cancelar','close-modal','secondary wide');
+ if(modal==='exit')html='<h2>¿Salir al menú?</h2><p>La sala no se cerrará. Puedes volver con «Reanudar mi sala».</p>'+btn('Salir al menú','exit-confirm','primary wide')+btn('Seguir jugando','close-modal','secondary wide');
+ const el=document.createElement('div');el.className='overlay';el.innerHTML='<section class="modal online-modal" role="dialog" aria-modal="true">'+html+'</section>';app.append(el)
+}
+function customDeck(){return (draft.custom||'').split('\n').map(l=>{const [w,...rest]=l.split('|');return {word:w.trim(),ban:rest.join('|').split(',').map(p=>p.trim()).filter(Boolean),pack:'Personalizado'}}).filter(c=>c.word&&c.ban.length)}
+async function startRoom(){
+ if(!draft.packs.length){showError('Elige al menos un paquete.');return}
+ const deck=[...draft.packs.flatMap(p=>CARD_PACKS[p]||[]),...customDeck()];
+ if(await run('config',{settings:draft},{noSchedule:true})){configDirty=false;await run('start',{deck});}
+}
+function setDraft(key,v){draft[key]=['seconds','rounds','chaos'].includes(key)?+v:v;configDirty=true;render()}
+function action(a){const [op,arg,v]=a.split(':');if(busy&&op!=='home')return;
+ switch(op){
+ case 'create':entry('create');break;case 'join':entry('join',qs.get('room')||'');break;
+ case 'resume-last':{const s=last();if(s)resume(s);else entry('join');break}
+ case 'resume-session':if(session)resume(session);break;
+ case 'create-submit':connect('create');break;case 'join-submit':connect('join');break;
+ case 'home':if(own()){modal='exit';renderModal()}else returnHome();break;
+ case 'exit-confirm':returnHome();break;
+ case 'copy-invite':{const link=invite(session.code);if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>{const b=document.querySelector('[data-online=copy-invite]');if(b)b.textContent='¡Enlace copiado!'}).catch(()=>prompt('Copia la invitación:',link));else prompt('Copia la invitación:',link);break}
+ case 'draft':setDraft(arg,v);break;case 'pack':draft.packs=draft.packs.includes(arg)?draft.packs.filter(x=>x!==arg):[...draft.packs,arg];configDirty=true;render();break;
+ case 'save-config':run('config',{settings:draft}).then(ok=>{if(ok){configDirty=false;const b=document.querySelector('[data-online=save-config]');if(b)b.textContent='✓ Ajustes guardados'}});break;
+ case 'start':startRoom();break;
+ case 'begin':case 'pause':case 'resume':case 'next':case 'end':case 'lobby':run(op);break;
+ case 'kick':run('kick',{id:arg});break;
+ case 'adjust':run('adjust',{id:arg,delta:+v},{keepModal:true});break;
+ case 'buzz':case 'skip':case 'foul':case 'release':run(op,{cardId:snapshot.cardId});break;
+ case 'award-buzz':if(snapshot.buzz)run('award',{id:snapshot.buzz,cardId:snapshot.cardId});break;
+ case 'award':modal='award';modalCard=snapshot.cardId;renderModal();break;
+ case 'give':run('award',{id:arg,cardId:modalCard});break;
+ case 'manage':modal='manage';renderModal();break;
+ case 'confirm-lobby':modal='confirm-lobby';renderModal();break;
+ case 'close-room':modal='close';renderModal();break;
+ case 'close-confirm':run('close');break;
+ case 'close-modal':modal=null;document.querySelector('.overlay')?.remove();break;
+ }
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-online]');if(b&&!b.disabled)action(b.dataset.online)});
+app.addEventListener('input',e=>{if(!active)return;const t=e.target;if(t.id==='online-name'){if(screen==='create')createdName=t.value;else joinName=t.value}else if(t.id==='online-code'){joinCode=t.value.toUpperCase().replace(/[^A-Z0-9]/g,'');t.value=joinCode}else if(t.id==='online-chaos'){draft.chaos=+t.value;document.getElementById('online-chaos-value').textContent=t.value+'%';configDirty=true}else if(t.id==='online-custom'){draft.custom=t.value;configDirty=true}else if(t.id==='online-sound'){draft.sound=t.checked;configDirty=true}});
+app.addEventListener('keydown',e=>{if(active&&e.key==='Enter'&&(e.target.id==='online-name'||e.target.id==='online-code')){e.preventDefault();if(screen==='create')connect('create');else if(screen==='join')connect('join')}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&own()&&!busy){clearTimeout(pollTimer);refresh()}});
+window.PartyOnline={boot(){let code=(qs.get('room')||'').toUpperCase();const s=read(sessionStorage,savedKey);if(s&&(!code||s.code===code)){resume(s);return}if(code){entry('join',code)}else home()},last:()=>!!last()};
+PartyOnline.boot();
+})();

@@ -1,13 +1,31 @@
 # Noche de caos
-Arcade para fiestas, sin instalación ni cuentas. El primer juego, **Boca Cerrada**, incluye 300 cartas originales, variaciones y puntuación individual.
+Arcade de fiesta para móviles, sin instalación ni cuentas. El primer juego, **Boca Cerrada**, incluye 300 cartas originales, variaciones absurdas y clasificación individual.
 
 [Jugar](https://serxooooo.github.io/noche-de-caos/)
 
-## Desarrollo
-Aplicación estática HTML/CSS/JavaScript, sin dependencias ni API. Abre index.html o sirve la raíz del repositorio con cualquier servidor estático. Para incorporar otro juego, registra una entrada en games (game.js), añade su motor y conecta su acción en el menú. El estado de Boca Cerrada utiliza claves localStorage propias. Mantén los motores futuros separados.
+## Jugar juntos
+1. El anfitrión abre la web, pulsa **Crear sala** y escribe su nombre.
+2. Los demás escanean el QR de la sala o entran con su código de seis caracteres y su nombre. Admite 2–8 jugadores.
+3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias y modo de respuesta; pulsa **Empezar**.
+4. Solo el jugador que explica ve la carta. Los demás adivinan en voz alta. En modo pulsador, el servidor acepta al primero que pulse y el jugador responde en voz alta. Quien explica valida aciertos, faltas y saltos. El anfitrión controla pausas, turnos y correcciones.
+5. Al acabar, todos ven el marcador. Se puede recuperar la sesión en el mismo navegador. Las salas caducan a las 12 horas.
 
-## Reglas
-2–8 jugadores en un dispositivo, pasándolo por turnos. El jugador activo describe. Los demás responden verbalmente. El activo registra quién acertó; ambos reciben puntos. Se puede pausar, guardar y reanudar. Las cartas se barajan, se agotan antes de repetir y cada partida tiene igual número de turnos por jugador.
+También existe el modo local, con un único móvil, sin conexión al servidor. En ambos modos quien explica y quien acierta suman un punto (dos en cartas dobles), y todos tienen el mismo número de turnos.
 
-## Alojamiento
-GitHub Pages, rama main, carpeta raíz. Para migrar a otro alojamiento estático, copia el contenido de este repositorio y actualiza la URL de compartir y el archivo qr.png con la nueva dirección.
+## Arquitectura y mantenimiento
+- Frontend estático HTML/CSS/JavaScript en GitHub Pages (`main`, raíz del repositorio), sin build ni dependencias externas.
+- `game.js`: menú y motor local; `cards.js`: mazos; `online.js`: interfaz de salas; `qr-room.js`: QR generado localmente; `online-config.js`: URL y clave **publicable** de Supabase. Los tokens individuales permanecen en el navegador.
+- El modo online usa una función Edge `ndc-rooms-v1` y exclusivamente la tabla `public.ndc_rooms_v1` del proyecto Pulso. RLS bloquea acceso directo desde clientes; la función verifica tokens aleatorios individuales, permisos y versiones de estado. Las cartas se ocultan a quienes no explican. Sin secretos administrativos en el frontend.
+- Actualización automática por consultas periódicas aproximadamente cada segundo mientras hay partida activa. Requiere internet; no necesita ChatGPT.
+- Para añadir otro juego, registra una entrada en `games` (`game.js`) y crea un motor independiente. El modo online puede evolucionar con funciones/tablas separadas por juego.
+
+## Migrar o desplegar de nuevo
+1. Copia el repositorio en otro alojamiento estático.
+2. En un proyecto Supabase propio, ejecuta `supabase/schema.sql`. Despliega los archivos de `supabase/functions/ndc-rooms-v1/` con `supabase functions deploy ndc-rooms-v1 --no-verify-jwt` (la función autentica por token de sala; no depende de Supabase Auth).
+3. Cambia `allowedOrigin` y la clave publicable en `index.ts`; actualiza `online-config.js`, el enlace de compartir de `game.js` y `qr.png`. El QR de cada sala se genera según la dirección actual.
+4. Nunca publiques una clave `service_role`; llega al entorno de la función desde Supabase.
+
+## Pruebas
+`node --test tests/online.test.mjs` (motor, permisos, concurrencia, reloj, rotación, límites y privacidad).
+
+`NDC_LIVE_TEST=1 node tests/live-room.test.mjs` (backend real: una sala desechable y cinco clientes independientes; la cierra al finalizar). Ejecutar desde la raíz con Node 22+.
