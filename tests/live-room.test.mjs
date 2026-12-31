@@ -28,7 +28,8 @@ try{
  const reconnected=await rpc(3,'state');assert.equal(reconnected.me,joined[2].me);assert.equal(reconnected.phase,'paused');s=await rpc(0,'resume');assert.equal(s.phase,'playing');
  console.log('PASS pausa, reanudación, reconexión');
  await rpc(0,'end');s=await rpc(0,'next');
- for(let i=1;i<5;i++){assert.equal(s.active,joined[i-1].me);await rpc(i,'begin');await rpc(0,'end');s=await rpc(0,'next')}
+ // Concurrent joins arrive in any order, so follow the room's own order.
+ for(let t=1;t<5;t++){const i=joined.findIndex(x=>x.me===s.players[t].id)+1;assert.equal(s.active,s.players[t].id);await rpc(i,'begin');await rpc(0,'end');s=await rpc(0,'next')}
  assert.equal(s.phase,'finished');assert.equal(s.turn,5);console.log('PASS rotación completa / clasificación final');
  await rpc(0,'adjust',{payload:{id:target,delta:1}});s=await rpc(0,'state');assert.equal(s.players.find(p=>p.id===target).score,2);
  console.log('PASS corrección del anfitrión');

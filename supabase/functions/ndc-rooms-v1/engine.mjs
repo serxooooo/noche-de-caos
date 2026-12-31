@@ -1,5 +1,6 @@
 // Noche de Caos, authoritative multiplayer state machine.
 // Never send internal room objects, full decks or member capabilities to browsers.
+import {IMP_DEFAULT,sanitizeImpostor,startImpostor,impostorAction,impostorSnapshot,normalizeImpostor} from './impostor.mjs';
 export const DEFAULT = Object.freeze({seconds:60,rounds:2,mode:'mixed',chaos:65,packs:['Clásico','Vida cotidiana','Fiesta','Absurdo'],answerMode:'free',referee:false,sound:true});
 const choices=['Clásico','Vida cotidiana','Fiesta','Absurdo','Sin filtro'];
 const opts=[
@@ -63,10 +64,14 @@ export function sanitizeSettings(input={}){
  const custom=text(input.custom,5000);
  return {seconds,rounds,mode,chaos,packs,answerMode,referee:input.referee===true,custom,sound:input.sound!==false}
 }
+const helpers={fail,text,rand,shuffle};
+const GAMES=['boca','impostor'];
+const gameOf=r=>r.game||'boca';
+const impSettingsOf=r=>r.impSettings||{...IMP_DEFAULT,packs:[...IMP_DEFAULT.packs]};
 export function createRoom(code,name,token,now=Date.now()){
  if(!validToken(token))fail('Sesión no válida.');
  const p=player(nameOf(name),token,now);
- return {code,host:p.id,players:[p],settings:sanitizeSettings(DEFAULT),phase:'lobby',turn:0,order:[],deck:[],cursor:0,card:null,cardId:null,buzz:null,deadline:null,cardDeadline:null,remaining:0,cardRemaining:null,hits:0,skips:0,fouls:0,rev:0,actions:{},createdAt:now};
+ return {code,host:p.id,players:[p],settings:sanitizeSettings(DEFAULT),game:'boca',impSettings:{...IMP_DEFAULT,packs:[...IMP_DEFAULT.packs]},imp:null,phase:'lobby',turn:0,order:[],deck:[],cursor:0,card:null,cardId:null,buzz:null,deadline:null,cardDeadline:null,remaining:0,cardRemaining:null,hits:0,skips:0,fouls:0,rev:0,actions:{},createdAt:now};
 }
 export function joinRoom(room,name,token,now){
  if(!validToken(token))fail('Sesión no válida.');
@@ -119,6 +124,7 @@ function draw(r,now){
 }
 function finishTurn(r){r.phase='summary';r.deadline=null;r.cardDeadline=null;r.cardRemaining=null;r.remaining=0;r.buzz=null;r.card=null;r.cardId=null;}
 export function normalize(r,now=Date.now()){
+ if(normalizeImpostor(r,now)){r.rev++;return true;}
  if(r.phase==='playing'&&now>=r.deadline){finishTurn(r);r.rev++;return true;}
  if(r.phase==='playing'&&r.cardDeadline&&now>=r.cardDeadline){r.skips++;draw(r,now);r.rev++;return true;}
  return false;
@@ -127,9 +133,12 @@ export function applyAction(r,p,action,data={},now=Date.now()){
  if(r.phase==='closed')fail('Esta sala está cerrada.','CLOSED',410);
  switch(action){
   case 'state':return;
+  case 'game':hostOnly(r,p);phase(r,'lobby');if(!GAMES.includes(data.game))fail('Juego desconocido.');r.game=data.game;break;
+  case 'imp_config':hostOnly(r,p);phase(r,'lobby');r.impSettings=sanitizeImpostor(data.settings,helpers);break;
+  case 'imp_ready':case 'imp_skip_ready':case 'imp_more':case 'imp_unmask':case 'imp_open_vote':case 'imp_vote':case 'imp_close_vote':case 'imp_guess':case 'imp_skip_guess':case 'imp_next':impostorAction(r,p,action,data,now,helpers);break;
   case 'config':hostOnly(r,p);phase(r,'lobby');r.settings=sanitizeSettings(data.settings);break;
   case 'kick':hostOnly(r,p);phase(r,'lobby');if(data.id===r.host)fail('No puedes expulsarte a ti mismo.');r.players=r.players.filter(x=>x.id!==data.id);break;
-  case 'start':hostOnly(r,p);phase(r,'lobby');if(r.players.length<2)fail('Necesitas al menos dos jugadores.');if(r.settings.referee&&r.players.length<3)fail('Con vigilante necesitas al menos tres jugadores.');r.deck=cleanDeck(data.deck,r.settings);r.cursor=0;r.players.forEach(x=>{x.score=0;x.guessed=0;x.clues=0});r.turn=0;r.order=r.players.map(x=>x.id);r.phase='ready';r.card=null;r.cardId=null;r.hits=r.skips=r.fouls=0;r.remaining=r.settings.seconds*1000;break;
+  case 'start':hostOnly(r,p);phase(r,'lobby');if(gameOf(r)==='impostor'){r.impSettings=impSettingsOf(r);r.order=[];r.turn=0;startImpostor(r,data,now,helpers);break}r.imp=null;if(r.players.length<2)fail('Necesitas al menos dos jugadores.');if(r.settings.referee&&r.players.length<3)fail('Con vigilante necesitas al menos tres jugadores.');r.deck=cleanDeck(data.deck,r.settings);r.cursor=0;r.players.forEach(x=>{x.score=0;x.guessed=0;x.clues=0});r.turn=0;r.order=r.players.map(x=>x.id);r.phase='ready';r.card=null;r.cardId=null;r.hits=r.skips=r.fouls=0;r.remaining=r.settings.seconds*1000;break;
   case 'begin':controls(r,p);phase(r,'ready');r.phase='playing';r.deadline=now+r.settings.seconds*1000;r.hits=r.skips=r.fouls=0;draw(r,now);break;
   case 'buzz':phase(r,'playing');checkCard(r,data);if(r.settings.answerMode!=='buzzer'||!canGuess(r,p))fail('No puedes pulsar ahora.');if(!r.buzz)r.buzz=p.id;break;
   case 'release':judgeOnly(r,p);phase(r,'playing');checkCard(r,data);r.buzz=null;break;
@@ -148,16 +157,17 @@ export function applyAction(r,p,action,data={},now=Date.now()){
   case 'resume':controls(r,p);phase(r,'paused');r.deadline=now+r.remaining;r.cardDeadline=r.cardRemaining!==null?now+r.cardRemaining:null;r.phase='playing';break;
   case 'end':controls(r,p);phase(r,'playing','paused','ready');finishTurn(r);break;
   case 'next':controls(r,p);phase(r,'summary');r.turn++;if(r.turn>=r.order.length*r.settings.rounds)r.phase='finished';else{r.phase='ready';r.remaining=r.settings.seconds*1000;r.hits=r.skips=r.fouls=0}break;
-  case 'adjust':{hostOnly(r,p);const target=r.players.find(x=>x.id===data.id);if(!target||![-1,1].includes(+data.delta))fail('Ajuste incorrecto.');target.score=r.settings.referee?target.score+ +data.delta:Math.max(0,target.score+ +data.delta);break}
-  case 'lobby':hostOnly(r,p);r.phase='lobby';r.order=[];r.turn=0;r.deck=[];r.card=null;r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;r.hits=r.skips=r.fouls=0;break;
-  case 'close':hostOnly(r,p);r.phase='closed';r.card=null;r.deck=[];r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;break;
+  case 'adjust':{hostOnly(r,p);const target=r.players.find(x=>x.id===data.id);if(!target||![-1,1].includes(+data.delta))fail('Ajuste incorrecto.');target.score=r.settings.referee&&gameOf(r)==='boca'?target.score+ +data.delta:Math.max(0,target.score+ +data.delta);break}
+  case 'lobby':hostOnly(r,p);r.phase='lobby';r.imp=null;r.order=[];r.turn=0;r.deck=[];r.card=null;r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;r.hits=r.skips=r.fouls=0;break;
+  case 'close':hostOnly(r,p);r.phase='closed';r.imp=null;r.card=null;r.deck=[];r.cardId=null;r.buzz=null;r.deadline=null;r.cardDeadline=null;break;
   default:fail('Acción desconocida.');
  }
  r.rev++;
 }
 export function snapshot(r,p,now=Date.now()){
  const mine=isActive(r,p)||isReferee(r,p);
- return {code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score,guessed,clues,seen})=>({id,name,score,guessed,clues,online:now-seen<30000})),settings:isHost(r,p)?r.settings:{...r.settings,custom:''},phase:r.phase,turn:r.turn,active:active(r),referee:referee(r),role:r.order.length&&r.turn<r.order.length*r.settings.rounds?(isReferee(r,p)?'referee':isActive(r,p)?'teller':'guesser'):null,maxTurns:r.order.length*r.settings.rounds,deadline:r.deadline,remaining:r.remaining,cardDeadline:r.cardDeadline,cardRemaining:r.cardRemaining,cardId:r.cardId,card:mine?r.card:null,challenge:r.phase==='playing'&&r.card?.modifier?{type:r.card.modifier.type,rule:r.card.modifier.rule,mult:r.card.modifier.mult||1}:null,buzz:r.buzz,hits:r.hits,skips:r.skips,fouls:r.fouls,rev:r.rev,serverNow:now}
+ const imp=impSettingsOf(r);
+ return {game:gameOf(r),impSettings:isHost(r,p)?imp:{...imp,custom:''},imp:gameOf(r)==='impostor'?impostorSnapshot(r,p):null,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score,guessed,clues,seen})=>({id,name,score,guessed,clues,online:now-seen<30000})),settings:isHost(r,p)?r.settings:{...r.settings,custom:''},phase:r.phase,turn:r.turn,active:active(r),referee:referee(r),role:r.order.length&&r.turn<r.order.length*r.settings.rounds?(isReferee(r,p)?'referee':isActive(r,p)?'teller':'guesser'):null,maxTurns:r.order.length*r.settings.rounds,deadline:r.deadline,remaining:r.remaining,cardDeadline:r.cardDeadline,cardRemaining:r.cardRemaining,cardId:r.cardId,card:mine?r.card:null,challenge:r.phase==='playing'&&r.card?.modifier?{type:r.card.modifier.type,rule:r.card.modifier.rule,mult:r.card.modifier.mult||1}:null,buzz:r.buzz,hits:r.hits,skips:r.skips,fouls:r.fouls,rev:r.rev,serverNow:now}
 }
 // Process a request on a cloned row. The persistence layer uses CAS to prevent double scoring.
 export function processRoom(r,req,now=Date.now()){

@@ -3,7 +3,12 @@ Arcade de fiesta para móviles, sin instalación ni cuentas. El primer juego, **
 
 [Jugar](https://serxooooo.github.io/noche-de-caos/) · [Contexto completo para asistentes (AGENTS.md)](AGENTS.md)
 
-## Jugar juntos
+## Juegos en sala
+Primero se crea la sala y, dentro, el anfitrión elige **Boca Cerrada** o **El Impostor**. Al terminar puede volver a la sala de espera y cambiar de juego sin que nadie tenga que volver a entrar.
+
+**El Impostor** (3–8 jugadores en sala, 3–10 en un solo móvil): todos ven la palabra secreta menos el impostor. Se configura: 1 o 2 impostores (2 desde cinco jugadores), si el impostor ve la categoría, categorías, palabras propias y si se vota en el móvil. Por defecto la app solo guía: reparte los roles y, tras cada vuelta de pistas, el grupo elige otra vuelta o descubrir al impostor. Con votación en el móvil hay además rondas, tiempo de debate, puntos y última oportunidad. Cada persona ve su rol y vota en su móvil. Reglas y puntos en `supabase/functions/ndc-rooms-v1/impostor.mjs`, que usan tanto las salas como el modo de un móvil; palabras y panel de ajustes en `impostor-shared.js`.
+
+## Jugar a Boca Cerrada
 1. El anfitrión abre la web, pulsa **Crear sala** y escribe su nombre.
 2. Los demás escanean el QR de la sala o entran con su código de seis caracteres y su nombre. Admite 2–8 jugadores.
 3. El anfitrión elige duración, rondas, caos, paquetes, palabras propias, vigilante opcional y modo de respuesta. Las salas nuevas sugieren vigilante y Caos. El paquete opcional **Sin filtro 🔞** incluye humor adulto y palabras picantes; permanece desactivado por defecto. Pulsa **Empezar**, revisa la guía y confirma.
@@ -26,6 +31,8 @@ También existe el modo local, con un único móvil, sin conexión al servidor. 
 4. Nunca publiques una clave `service_role`; llega al entorno de la función desde Supabase.
 
 ## Pruebas
+`node --test tests/impostor.test.mjs` (reglas, secreto del rol, votos, empates, dos impostores y cambio de juego).
+
 `node --test tests/online.test.mjs` (motor, permisos, concurrencia, reloj, rotación, límites y privacidad).
 
 `NDC_LIVE_TEST=1 node tests/live-room.test.mjs` (backend real: una sala desechable y cinco clientes independientes; la cierra al finalizar). Ejecutar desde la raíz con Node 22+.

@@ -72,6 +72,12 @@ No hay dependencias npm, framework, bundler ni servidor propio. JavaScript está
 5. Actualizar versión de scripts/estilos en `index.html` y versión de enlace de invitación en `online.js` para evitar caché antigua. Publicar `main` sin force y comprobar GitHub Pages (Actions). Abrir URL con parámetro de versión, confirmar versión de assets y probar interacción real. Si la web carga anterior, esperar despliegue y caché; no atribuirlo a Supabase sin pruebas.
 6. Si migras de Github Pages, actualizar origen CORS, URL base de invitación, `online-config.js`, enlace de compartir y QR estático. Para otro proyecto Supabase, instalar solo el esquema del juego y desplegar su función con claves publicables propias. Mantener secretos fuera del repositorio. No hay costes previstos mientras se respeten límites gratuitos; comprobar límites si aumenta el uso.
 
+## Versión 5: El Impostor dentro de la sala
+
+- La sala tiene `game` (`boca` por defecto, también en salas antiguas) e `impSettings`. Acciones nuevas: `game`, `imp_config`, `imp_ready`, `imp_skip_ready`, `imp_open_vote`, `imp_vote`, `imp_close_vote`, `imp_guess`, `imp_skip_guess`, `imp_next`, `imp_more`, `imp_unmask`; todas las de ronda llevan `round`. Sin votación (por defecto): `imp_clues → imp_result`. Con `voting`: `imp_reveal → imp_clues → imp_voting → (imp_guess) → imp_result → finished`.
+- Lógica en `supabase/functions/ndc-rooms-v1/impostor.mjs`. El navegador también la importa para el modo de un móvil. La función se despliega con **tres** archivos: `index.ts`, `engine.mjs`, `impostor.mjs`.
+- Desplegar la función **antes** de publicar el frontend. Comando de pruebas: `node --test tests/online.test.mjs tests/cards.test.mjs tests/impostor.test.mjs`.
+
 ## Estado al cierre de la versión 4
 
 - Boca Cerrada online y local implementados. Lobby por QR, cinco roles distribuidos por turno, retos públicos, marcador y tutorial; backend v3 de Edge. En la versión 3 se probó una partida completa en cinco sesiones de navegador y en 5 clientes RPC, no cinco teléfonos físicos. La v4 amplía y simplifica mazos sin necesidad de cambios de Supabase. Los tests del motor y del mazo están incluidos en el repo.
